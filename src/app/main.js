@@ -3,28 +3,60 @@ const STATUSES = [
   { id: 'saved', label: 'Sparad', color: '#6e6a86' },
   { id: 'interest', label: 'Intresse', color: '#7c6af7' },
   { id: 'applied', label: 'Ansökt', color: '#f6c177' },
-  { id: 'phone', label: 'Telefonintervju', color: '#febc2e' },
-  { id: 'interview', label: 'Intervju', color: '#28c840' },
-  { id: 'followup', label: 'Uppföljning', color: '#7c6af7' },
+  { id: 'interview-booked', label: 'Intervju bokad', color: '#febc2e' },
+  { id: 'interview-done', label: 'Intervju klar', color: '#28c840' },
+  { id: 'waiting', label: 'Väntar på svar', color: '#7c6af7' },
   { id: 'offer', label: 'Erbjudande', color: '#28c840' },
-  { id: 'rejected', label: 'Avslag', color: '#ff5f57' },
+  { id: 'hired', label: 'Anställd', color: '#28c840' },
 ];
 
 let jobs = [
-  { id: '1', title: 'Senior Frontend Developer', company: 'Spotify', location: 'Stockholm', status: 'saved', tags: ['Sparad idag'], appliedDate: '2025-03-15' },
-  { id: '2', title: 'UX Designer', company: 'Klarna', location: 'Stockholm', status: 'saved', tags: ['Sparad igår'], appliedDate: '2025-03-14' },
-  { id: '3', title: 'Backend Engineer', company: 'Mojang', location: 'Stockholm', status: 'interest', tags: ['Visar intresse'], appliedDate: '2025-03-13' },
-  { id: '4', title: 'Fullstack Developer', company: 'King', location: 'Stockholm', status: 'applied', tags: ['Väntar'], appliedDate: '2025-03-10' },
-  { id: '5', title: 'Produktchef', company: 'IKEA', location: 'Älmhult', status: 'applied', tags: ['Ansökt 1 vecka sen'], appliedDate: '2025-03-08' },
-  { id: '6', title: 'Data Scientist', company: 'Klarna', location: 'Stockholm', status: 'applied', tags: ['Ansökt 3 dagar sen'], appliedDate: '2025-03-12' },
-  { id: '7', title: 'Fullstack Developer', company: 'Spotify', location: 'Stockholm', status: 'interview', tags: ['Imorgon 14:00', '🔔'], appliedDate: '2025-03-05' },
-  { id: '8', title: 'Frontend Developer', company: 'King', location: 'Stockholm', status: 'interview', tags: ['Nästa vecka'], appliedDate: '2025-03-03' },
-  { id: '9', title: 'Junior Developer', company: 'Klarna', location: 'Stockholm', status: 'offer', tags: ['🎉 Erbjudande mottaget!'], appliedDate: '2025-02-20' },
-  { id: '10', title: 'Marknadsförare', company: 'King', location: 'Stockholm', status: 'rejected', tags: ['Avslag'], appliedDate: '2025-02-10' },
+  { id: '1', title: 'Senior Frontend Developer', company: 'Spotify', location: 'Stockholm', status: 'saved', tags: ['⭐ Hög prioritet'], dueDate: '2025-04-15', appliedDate: '2025-03-15', priority: 'high' },
+  { id: '2', title: 'UX Designer', company: 'Klarna', location: 'Stockholm', status: 'saved', tags: ['Internationell'], dueDate: '2025-04-20', appliedDate: '2025-03-14' },
+  { id: '3', title: 'Backend Engineer', company: 'Mojang', location: 'Stockholm', status: 'interest', tags: ['Visar intresse'], dueDate: '2025-04-10', appliedDate: '2025-03-13' },
+  { id: '4', title: 'Fullstack Developer', company: 'King', location: 'Stockholm', status: 'applied', tags: ['Väntar'], dueDate: '2025-04-08', appliedDate: '2025-03-10' },
+  { id: '5', title: 'Produktchef', company: 'IKEA', location: 'Älmhult', status: 'applied', tags: ['Drömjobb'], dueDate: '2025-04-12', appliedDate: '2025-03-08' },
+  { id: '6', title: 'Data Scientist', company: 'Klarna', location: 'Stockholm', status: 'interview-booked', tags: ['Förbered'], dueDate: '2025-03-25', appliedDate: '2025-03-12' },
+  { id: '7', title: 'Fullstack Developer', company: 'Spotify', location: 'Stockholm', status: 'interview-booked', tags: ['🔔 Imorgon 14:00'], dueDate: '2025-03-20', appliedDate: '2025-03-05' },
+  { id: '8', title: 'Frontend Developer', company: 'King', location: 'Stockholm', status: 'interview-done', tags: ['✅ Gick bra'], dueDate: '2025-03-15', appliedDate: '2025-03-03' },
+  { id: '9', title: 'DevOps Engineer', company: 'Mojang', location: 'Stockholm', status: 'waiting', tags: ['🕐 Väntar på besked'], dueDate: '2025-03-28', appliedDate: '2025-03-01' },
+  { id: '10', title: 'Junior Developer', company: 'Klarna', location: 'Stockholm', status: 'offer', tags: ['🎉 Erbjudande!'], dueDate: '2025-03-30', appliedDate: '2025-02-20' },
+  { id: '11', title: 'Marknadschef', company: 'IKEA', location: 'Älmhult', status: 'hired', tags: ['✨ Anställd!'], dueDate: '2025-03-01', appliedDate: '2025-01-15' },
+  { id: '12', title: 'Systemadministratör', company: 'Spotify', location: 'Stockholm', status: 'waiting', tags: ['🕐 Andra intervjun klar'], dueDate: '2025-04-05', appliedDate: '2025-03-18' },
 ];
 
 let currentView = 'board';
 let dragItem = null;
+
+// ─── Helpers ───
+function getDaysUntil(dateStr) {
+  if (!dateStr) return null;
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const due = new Date(dateStr);
+  due.setHours(0,0,0,0);
+  return Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+}
+
+function getDueDateLabel(dateStr) {
+  const days = getDaysUntil(dateStr);
+  if (days === null) return '';
+  if (days < 0) return `⏰ Förfallen för ${Math.abs(days)} dag sedan`;
+  if (days === 0) return '🔴 Förfaller idag!';
+  if (days === 1) return '🟡 Förfaller imorgon';
+  if (days <= 3) return `🟡 ${days} dagar kvar`;
+  if (days <= 7) return `${days} dagar kvar`;
+  return dateStr;
+}
+
+function getDueDateClass(dateStr) {
+  const days = getDaysUntil(dateStr);
+  if (days === null) return '';
+  if (days < 0) return 'due-overdue';
+  if (days === 0) return 'due-today';
+  if (days <= 3) return 'due-soon';
+  return '';
+}
 
 // ─── Router ───
 function getHash() {
@@ -74,7 +106,10 @@ function renderKanban(container) {
       ${STATUSES.map(col => `
         <div class="kanban-column" data-status="${col.id}">
           <div class="kanban-column-header">
-            ${col.label}
+            <span class="kanban-column-label">
+              <span class="status-dot" style="background:${col.color}"></span>
+              ${col.label}
+            </span>
             <span class="kanban-column-count">${jobs.filter(j => j.status === col.id).length}</span>
           </div>
           <div class="kanban-cards" data-status="${col.id}">
@@ -87,7 +122,7 @@ function renderKanban(container) {
 
   // Set up drag and drop
   setupDragDrop();
-  
+
   // Set up card clicks
   container.querySelectorAll('.kanban-card').forEach(card => {
     card.addEventListener('click', (e) => {
@@ -102,28 +137,38 @@ function renderKanban(container) {
 function renderCard(job) {
   const tagsHtml = job.tags.map(t => {
     let tagClass = 'tag-amber';
-    if (t.includes('Intresse') || t.includes('🔔')) tagClass = 'tag-purple';
-    if (t.includes('🎉') || t.includes('Erbjudande')) tagClass = 'tag-green';
-    if (t.includes('Avslag')) tagClass = 'tag-red';
-    if (t.includes('Imorgon')) tagClass = 'tag-green';
+    if (t.includes('Intresse') || t.includes('🔔') || t.includes('Förbered')) tagClass = 'tag-purple';
+    if (t.includes('🎉') || t.includes('Erbjudande') || t.includes('✅') || t.includes('✨') || t.includes('Anställd')) tagClass = 'tag-green';
+    if (t.includes('🕐') || t.includes('Väntar')) tagClass = 'tag-warning';
+    if (t.includes('⭐') || t.includes('Hög')) tagClass = 'tag-red';
+    if (t.includes('Imorgon') || t.includes('Förfallen')) tagClass = 'tag-red';
+    if (t.includes('Dröm')) tagClass = 'tag-purple';
     return `<span class="kanban-card-tag ${tagClass}">${t}</span>`;
   }).join('');
 
+  const dueLabel = getDueDateLabel(job.dueDate);
+  const dueClass = getDueDateClass(job.dueDate);
+
   return `
-    <div class="kanban-card" draggable="true" data-job-id="${job.id}">
+    <div class="kanban-card ${dueClass}" draggable="true" data-job-id="${job.id}">
       <div class="kanban-card-title">${job.title}</div>
       <div class="kanban-card-company">${job.company} — ${job.location}</div>
-      <div class="kanban-card-meta">${tagsHtml}</div>
+      <div class="kanban-card-meta">
+        ${tagsHtml}
+        ${job.dueDate ? `<span class="kanban-card-due ${dueClass}">${dueLabel}</span>` : ''}
+      </div>
     </div>
   `;
 }
 
 function renderStats(container) {
   const total = jobs.length;
-  const applied = jobs.filter(j => j.status === 'applied' || j.status === 'interview' || j.status === 'phone' || j.status === 'followup' || j.status === 'offer').length;
-  const interviews = jobs.filter(j => j.status === 'interview' || j.status === 'phone').length;
+  const applied = jobs.filter(j => j.status === 'applied' || j.status === 'interview-booked' || j.status === 'interview-done' || j.status === 'waiting' || j.status === 'offer').length;
+  const interviews = jobs.filter(j => j.status === 'interview-booked' || j.status === 'interview-done').length;
   const offers = jobs.filter(j => j.status === 'offer').length;
-  const active = jobs.filter(j => j.status !== 'rejected' && j.status !== 'offer').length;
+  const hired = jobs.filter(j => j.status === 'hired').length;
+  const active = jobs.filter(j => j.status !== 'hired').length;
+  const overdue = jobs.filter(j => j.dueDate && getDaysUntil(j.dueDate) !== null && getDaysUntil(j.dueDate) < 0).length;
 
   container.innerHTML = `
     <div class="stats-view">
@@ -145,12 +190,12 @@ function renderStats(container) {
           <div class="stat-card-label">Erbjudanden</div>
         </div>
         <div class="stat-card">
-          <div class="stat-card-value">${active}</div>
-          <div class="stat-card-label">Aktiva processer</div>
+          <div class="stat-card-value">${hired}</div>
+          <div class="stat-card-label">Anställd</div>
         </div>
         <div class="stat-card">
-          <div class="stat-card-value">${total > 0 ? Math.round((offers / total) * 100) : 0}%</div>
-          <div class="stat-card-label">Erbjudandefrekvens</div>
+          <div class="stat-card-value">${total > 0 ? Math.round(((offers + hired) / total) * 100) : 0}%</div>
+          <div class="stat-card-label">Framgångsfrekvens</div>
         </div>
       </div>
       <div class="stats-chart">
@@ -160,7 +205,7 @@ function renderStats(container) {
           const pct = total > 0 ? (count / total) * 100 : 0;
           return `
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
-              <span style="width:100px;font-size:0.82rem;color:var(--text-muted);">${col.label}</span>
+              <span style="width:120px;font-size:0.82rem;color:var(--text-muted);">${col.label}</span>
               <div style="flex:1;height:24px;background:rgba(255,255,255,0.04);border-radius:6px;overflow:hidden;">
                 <div style="height:100%;width:${pct}%;background:${col.color};border-radius:6px;transition:width 0.6s;"></div>
               </div>
@@ -168,6 +213,10 @@ function renderStats(container) {
             </div>
           `;
         }).join('')}
+        ${overdue > 0 ? `
+        <div style="margin-top:16px;padding:12px 16px;background:rgba(255,95,87,0.08);border:1px solid rgba(255,95,87,0.15);border-radius:8px;">
+          <span style="color:var(--danger);font-weight:600;">⚠️ ${overdue} jobb har passerat förfallodatum</span>
+        </div>` : ''}
       </div>
     </div>
   `;
@@ -248,19 +297,28 @@ function handleDragLeave(e) {
 function handleDrop(e) {
   e.preventDefault();
   this.classList.remove('drag-over');
-  
+
   const jobId = e.dataTransfer.getData('text/plain');
   const newStatus = this.dataset.status;
-  
+
   if (!jobId || !newStatus) return;
 
   // Update job status
   const job = jobs.find(j => j.id === jobId);
   if (job) {
     job.status = newStatus;
+    // Update tags based on new status
+    const statusObj = STATUSES.find(s => s.id === newStatus);
+    if (statusObj) {
+      job.tags = [statusObj.label];
+      if (newStatus === 'hired') job.tags = ['✨ Anställd!'];
+      if (newStatus === 'offer') job.tags = ['🎉 Erbjudande!'];
+      if (newStatus === 'interview-booked') job.tags = ['📅 Bokad'];
+      if (newStatus === 'interview-done') job.tags = ['✅ Intervju klar'];
+      if (newStatus === 'waiting') job.tags = ['🕐 Väntar på besked'];
+    }
     // Re-render the board
     renderView('board');
-    // Update stat counts in the URL hash without reloading
   }
 }
 
@@ -272,6 +330,9 @@ function openJobModal(jobId) {
   const modal = document.getElementById('jobModal');
   const title = document.getElementById('modalTitle');
   const body = document.getElementById('modalBody');
+
+  const dueLabel = getDueDateLabel(job.dueDate);
+  const dueClass = getDueDateClass(job.dueDate);
 
   title.textContent = job.title;
   body.innerHTML = `
@@ -291,6 +352,11 @@ function openJobModal(jobId) {
         </span>
       </p>
     </div>
+    ${job.dueDate ? `
+    <div style="margin-bottom:20px;">
+      <label style="font-size:0.8rem;color:var(--text-dim);display:block;margin-bottom:4px;">Förfallodatum</label>
+      <p style="font-size:1rem;font-weight:500;"><span class="kanban-card-due ${dueClass}">${dueLabel}</span></p>
+    </div>` : ''}
     <div style="margin-bottom:20px;">
       <label style="font-size:0.8rem;color:var(--text-dim);display:block;margin-bottom:4px;">Ansökningsdatum</label>
       <p style="font-size:1rem;font-weight:500;">${job.appliedDate}</p>
@@ -299,7 +365,7 @@ function openJobModal(jobId) {
       <label style="font-size:0.8rem;color:var(--text-dim);display:block;margin-bottom:8px;">Noteringar</label>
       <textarea style="width:100%;min-height:100px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:12px;font-family:'Outfit',sans-serif;font-size:0.9rem;resize:vertical;" placeholder="Lägg till noteringar..."></textarea>
     </div>
-    <div style="display:flex;gap:8px;margin-bottom:16px;">
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
       ${STATUSES.map(s => `
         <button class="status-btn" data-status="${s.id}" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:${s.id === job.status ? 'rgba(246,193,119,0.12)' : 'transparent'};color:${s.id === job.status ? 'var(--amber)' : 'var(--text-muted)'};cursor:pointer;font-size:0.75rem;font-family:'Outfit',sans-serif;">${s.label}</button>
       `).join('')}
@@ -310,6 +376,15 @@ function openJobModal(jobId) {
   body.querySelectorAll('.status-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       job.status = btn.dataset.status;
+      const statusObj = STATUSES.find(s => s.id === job.status);
+      if (statusObj) {
+        job.tags = [statusObj.label];
+        if (job.status === 'hired') job.tags = ['✨ Anställd!'];
+        if (job.status === 'offer') job.tags = ['🎉 Erbjudande!'];
+        if (job.status === 'interview-booked') job.tags = ['📅 Bokad'];
+        if (job.status === 'interview-done') job.tags = ['✅ Intervju klar'];
+        if (job.status === 'waiting') job.tags = ['🕐 Väntar på besked'];
+      }
       modal.classList.remove('open');
       renderView('board');
     });
@@ -339,6 +414,10 @@ function openNewJobModal() {
       <input type="text" id="newJobLocation" style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'Outfit',sans-serif;font-size:0.9rem;" placeholder="t.ex. Stockholm" />
     </div>
     <div style="margin-bottom:16px;">
+      <label style="font-size:0.8rem;color:var(--text-dim);display:block;margin-bottom:4px;">Förfallodatum</label>
+      <input type="date" id="newJobDueDate" style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'Outfit',sans-serif;font-size:0.9rem;color-scheme:dark;" value="${new Date().toISOString().split('T')[0]}" />
+    </div>
+    <div style="margin-bottom:16px;">
       <label style="font-size:0.8rem;color:var(--text-dim);display:block;margin-bottom:4px;">Jobbannons-URL (valfritt)</label>
       <input type="url" id="newJobUrl" style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'Outfit',sans-serif;font-size:0.9rem;" placeholder="Klistra in länk för auto-hämtning" />
     </div>
@@ -352,8 +431,10 @@ function openNewJobModal() {
     const title = document.getElementById('newJobTitle').value.trim();
     const company = document.getElementById('newJobCompany').value.trim();
     const location = document.getElementById('newJobLocation').value.trim() || 'Anges ej';
+    const dueDate = document.getElementById('newJobDueDate').value;
     if (!title || !company) return;
 
+    const today = new Date().toISOString().split('T')[0];
     const newJob = {
       id: String(Date.now()),
       title,
@@ -361,7 +442,8 @@ function openNewJobModal() {
       location,
       status: 'saved',
       tags: ['Sparad idag'],
-      appliedDate: new Date().toISOString().split('T')[0],
+      dueDate: dueDate || '',
+      appliedDate: today,
     };
     jobs.push(newJob);
     modal.classList.remove('open');

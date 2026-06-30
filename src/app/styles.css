@@ -161,17 +161,31 @@ body {
 
 /* ─── Kanban Board ─── */
 .kanban-board {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  display: flex;
   gap: 12px;
   min-height: calc(100vh - var(--header-h) - 48px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 12px;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  /* Hide scrollbar by default for cleaner look */
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-dim) transparent;
 }
+.kanban-board::-webkit-scrollbar { height: 6px; }
+.kanban-board::-webkit-scrollbar-track { background: transparent; }
+.kanban-board::-webkit-scrollbar-thumb { background: var(--text-dim); border-radius: 3px; }
+.kanban-board::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 .kanban-column {
   background: rgba(25,23,36,0.4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 12px;
-  min-width: 180px;
+  min-width: 220px;
+  max-width: 220px;
+  display: flex;
+  flex-direction: column;
 }
 .kanban-column-header {
   display: flex;
@@ -186,6 +200,17 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+.kanban-column-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
 .kanban-column-count {
   font-size: 0.65rem;
   color: var(--text-dim);
@@ -198,6 +223,13 @@ body {
   flex-direction: column;
   gap: 8px;
   min-height: 40px;
+  flex: 1;
+}
+.kanban-cards.drag-over {
+  background: rgba(246,193,119,0.04);
+  border-radius: var(--radius);
+  outline: 2px dashed rgba(246,193,119,0.2);
+  outline-offset: -2px;
 }
 .kanban-card {
   background: var(--surface);
@@ -218,6 +250,40 @@ body {
   opacity: 0.5;
   transform: rotate(2deg);
 }
+
+/* Due date styling */
+.kanban-card.due-overdue {
+  border-left: 3px solid var(--danger);
+}
+.kanban-card.due-today {
+  border-left: 3px solid var(--danger);
+  background: rgba(255,95,87,0.04);
+}
+.kanban-card.due-soon {
+  border-left: 3px solid var(--warning);
+}
+.kanban-card-due {
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.04);
+}
+.kanban-card-due.due-overdue {
+  color: var(--danger);
+  background: rgba(255,95,87,0.1);
+}
+.kanban-card-due.due-today {
+  color: var(--danger);
+  background: rgba(255,95,87,0.1);
+}
+.kanban-card-due.due-soon {
+  color: var(--warning);
+  background: rgba(255,190,46,0.1);
+}
+
+/* Tag color enhancements */
+.tag-warning { background: rgba(254,188,46,0.12); color: var(--warning); }
 .kanban-card-title {
   font-size: 0.82rem;
   font-weight: 600;
@@ -359,9 +425,4 @@ body {
     box-shadow: 2px 0 20px rgba(0,0,0,0.3);
   }
   .app-sidebar.open { left: 0; }
-  .kanban-board {
-    grid-template-columns: repeat(8, 260px);
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
 }
