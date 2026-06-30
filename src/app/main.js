@@ -1,4 +1,107 @@
-// ─── Mock Data ───
+// ─── localStorage Key ───
+const STORAGE_KEY = 'jobbtrackr_data';
+const DEFAULT_JOBS = [
+  { id: '1', title: 'Senior Frontend Developer', company: 'Spotify', location: 'Stockholm', status: 'saved', tags: ['⭐ Hög prioritet'], dueDate: '2025-04-15', appliedDate: '2025-03-15', notes: '' },
+  { id: '2', title: 'UX Designer', company: 'Klarna', location: 'Stockholm', status: 'saved', tags: ['Internationell'], dueDate: '2025-04-20', appliedDate: '2025-03-14', notes: '' },
+  { id: '3', title: 'Backend Engineer', company: 'Mojang', location: 'Stockholm', status: 'interest', tags: ['Visar intresse'], dueDate: '2025-04-10', appliedDate: '2025-03-13', notes: '' },
+  { id: '4', title: 'Fullstack Developer', company: 'King', location: 'Stockholm', status: 'applied', tags: ['Väntar'], dueDate: '2025-04-08', appliedDate: '2025-03-10', notes: '' },
+  { id: '5', title: 'Produktchef', company: 'IKEA', location: 'Älmhult', status: 'applied', tags: ['Drömjobb'], dueDate: '2025-04-12', appliedDate: '2025-03-08', notes: '' },
+  { id: '6', title: 'Data Scientist', company: 'Klarna', location: 'Stockholm', status: 'interview-booked', tags: ['Förbered'], dueDate: '2025-03-25', appliedDate: '2025-03-12', notes: '' },
+  { id: '7', title: 'Fullstack Developer', company: 'Spotify', location: 'Stockholm', status: 'interview-booked', tags: ['🔔 Imorgon 14:00'], dueDate: '2025-03-20', appliedDate: '2025-03-05', notes: '' },
+  { id: '8', title: 'Frontend Developer', company: 'King', location: 'Stockholm', status: 'interview-done', tags: ['✅ Gick bra'], dueDate: '2025-03-15', appliedDate: '2025-03-03', notes: 'Kontakt med rekryterare via LinkedIn' },
+  { id: '9', title: 'DevOps Engineer', company: 'Mojang', location: 'Stockholm', status: 'waiting', tags: ['🕐 Väntar på besked'], dueDate: '2025-03-28', appliedDate: '2025-03-01', notes: '' },
+  { id: '10', title: 'Junior Developer', company: 'Klarna', location: 'Stockholm', status: 'offer', tags: ['🎉 Erbjudande!'], dueDate: '2025-03-30', appliedDate: '2025-02-20', notes: 'Löneförhandling pågår' },
+  { id: '11', title: 'Marknadschef', company: 'IKEA', location: 'Älmhult', status: 'hired', tags: ['✨ Anställd!'], dueDate: '2025-03-01', appliedDate: '2025-01-15', notes: '' },
+  { id: '12', title: 'Systemadministratör', company: 'Spotify', location: 'Stockholm', status: 'waiting', tags: ['🕐 Andra intervjun klar'], dueDate: '2025-04-05', appliedDate: '2025-03-18', notes: '' },
+];
+
+// ─── Persistence ───
+let saveTimeout = null;
+
+function loadJobs() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      // Ensure all jobs have a notes field (backward compat)
+      return parsed.map(j => ({ ...j, notes: j.notes || '' }));
+    }
+  } catch (e) {
+    console.warn('Could not load from localStorage, using defaults');
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_JOBS));
+}
+
+function saveJobs() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+    showSaveIndicator();
+  } catch (e) {
+    console.warn('Could not save to localStorage');
+  }
+}
+
+// Debounced save to avoid rapid successive writes
+function saveJobsDebounced() {
+  if (saveTimeout) clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(saveJobs, 200);
+}
+
+function showSaveIndicator() {
+  // Remove existing indicator
+  const existing = document.getElementById('saveIndicator');
+  if (existing) existing.remove();
+
+  const indicator = document.createElement('div');
+  indicator.id = 'saveIndicator';
+  indicator.className = 'save-indicator';
+  indicator.textContent = '✅ Sparad';
+  document.body.appendChild(indicator);
+
+  // Trigger animation
+  requestAnimationFrame(() => indicator.classList.add('visible'));
+
+  // Auto-hide after 1.5 seconds
+  setTimeout(() => {
+    indicator.classList.remove('visible');
+    setTimeout(() => indicator.remove(), 400);
+  }, 1500);
+}
+
+function exportData() {
+  const dataStr = JSON.stringify(jobs, null, 2);
+  const blob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `jobbtrackr_data_${new Date().toISOString().split('T')[0]}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importData(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (Array.isArray(data) && data.length > 0 && data[0].title) {
+        jobs = data.map(j => ({ ...j, notes: j.notes || '' }));
+        saveJobs();
+        renderView(currentView);
+        showSaveIndicator();
+      } else {
+        alert('Ogiltigt JSON-format. Välj en giltig Jobbtrackr-exportfil.');
+      }
+    } catch (err) {
+      alert('Kunde inte läsa filen. Kontrollera att det är en giltig JSON-fil.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ─── Statuses ───
 const STATUSES = [
   { id: 'saved', label: 'Sparad', color: '#6e6a86' },
   { id: 'interest', label: 'Intresse', color: '#7c6af7' },
@@ -10,21 +113,7 @@ const STATUSES = [
   { id: 'hired', label: 'Anställd', color: '#28c840' },
 ];
 
-let jobs = [
-  { id: '1', title: 'Senior Frontend Developer', company: 'Spotify', location: 'Stockholm', status: 'saved', tags: ['⭐ Hög prioritet'], dueDate: '2025-04-15', appliedDate: '2025-03-15', priority: 'high' },
-  { id: '2', title: 'UX Designer', company: 'Klarna', location: 'Stockholm', status: 'saved', tags: ['Internationell'], dueDate: '2025-04-20', appliedDate: '2025-03-14' },
-  { id: '3', title: 'Backend Engineer', company: 'Mojang', location: 'Stockholm', status: 'interest', tags: ['Visar intresse'], dueDate: '2025-04-10', appliedDate: '2025-03-13' },
-  { id: '4', title: 'Fullstack Developer', company: 'King', location: 'Stockholm', status: 'applied', tags: ['Väntar'], dueDate: '2025-04-08', appliedDate: '2025-03-10' },
-  { id: '5', title: 'Produktchef', company: 'IKEA', location: 'Älmhult', status: 'applied', tags: ['Drömjobb'], dueDate: '2025-04-12', appliedDate: '2025-03-08' },
-  { id: '6', title: 'Data Scientist', company: 'Klarna', location: 'Stockholm', status: 'interview-booked', tags: ['Förbered'], dueDate: '2025-03-25', appliedDate: '2025-03-12' },
-  { id: '7', title: 'Fullstack Developer', company: 'Spotify', location: 'Stockholm', status: 'interview-booked', tags: ['🔔 Imorgon 14:00'], dueDate: '2025-03-20', appliedDate: '2025-03-05' },
-  { id: '8', title: 'Frontend Developer', company: 'King', location: 'Stockholm', status: 'interview-done', tags: ['✅ Gick bra'], dueDate: '2025-03-15', appliedDate: '2025-03-03' },
-  { id: '9', title: 'DevOps Engineer', company: 'Mojang', location: 'Stockholm', status: 'waiting', tags: ['🕐 Väntar på besked'], dueDate: '2025-03-28', appliedDate: '2025-03-01' },
-  { id: '10', title: 'Junior Developer', company: 'Klarna', location: 'Stockholm', status: 'offer', tags: ['🎉 Erbjudande!'], dueDate: '2025-03-30', appliedDate: '2025-02-20' },
-  { id: '11', title: 'Marknadschef', company: 'IKEA', location: 'Älmhult', status: 'hired', tags: ['✨ Anställd!'], dueDate: '2025-03-01', appliedDate: '2025-01-15' },
-  { id: '12', title: 'Systemadministratör', company: 'Spotify', location: 'Stockholm', status: 'waiting', tags: ['🕐 Andra intervjun klar'], dueDate: '2025-04-05', appliedDate: '2025-03-18' },
-];
-
+let jobs = loadJobs();
 let currentView = 'board';
 let dragItem = null;
 
@@ -58,6 +147,19 @@ function getDueDateClass(dateStr) {
   return '';
 }
 
+function updateTagsForStatus(job, newStatus) {
+  const statusObj = STATUSES.find(s => s.id === newStatus);
+  if (!statusObj) return;
+  job.status = newStatus;
+  if (newStatus === 'hired') job.tags = ['✨ Anställd!'];
+  else if (newStatus === 'offer') job.tags = ['🎉 Erbjudande!'];
+  else if (newStatus === 'interview-booked') job.tags = ['📅 Bokad'];
+  else if (newStatus === 'interview-done') job.tags = ['✅ Intervju klar'];
+  else if (newStatus === 'waiting') job.tags = ['🕐 Väntar på besked'];
+  else if (newStatus === 'saved') job.tags = ['💾 Sparad'];
+  else job.tags = [statusObj.label];
+}
+
 // ─── Router ───
 function getHash() {
   return window.location.hash.slice(1) || '/board';
@@ -73,7 +175,6 @@ function handleRoute() {
   const parts = hash.split('/');
   const view = parts[1] || 'board';
 
-  // Update sidebar active state
   document.querySelectorAll('.sidebar-link').forEach(link => {
     link.classList.toggle('active', link.dataset.view === view);
   });
@@ -120,10 +221,8 @@ function renderKanban(container) {
     </div>
   `;
 
-  // Set up drag and drop
   setupDragDrop();
 
-  // Set up card clicks
   container.querySelectorAll('.kanban-card').forEach(card => {
     card.addEventListener('click', (e) => {
       if (e.target.closest('.kanban-card')) {
@@ -143,6 +242,7 @@ function renderCard(job) {
     if (t.includes('⭐') || t.includes('Hög')) tagClass = 'tag-red';
     if (t.includes('Imorgon') || t.includes('Förfallen')) tagClass = 'tag-red';
     if (t.includes('Dröm')) tagClass = 'tag-purple';
+    if (t.includes('💾')) tagClass = 'tag-amber';
     return `<span class="kanban-card-tag ${tagClass}">${t}</span>`;
   }).join('');
 
@@ -230,6 +330,22 @@ function renderSettings(container) {
         <p style="font-size:0.9rem;color:var(--text-muted);line-height:1.6;">
           Jobbtrackr är en svensk jobbansökning-tracker som förenklar ansökningsprocessen — från sparad annons till anställd.
         </p>
+        <p style="font-size:0.82rem;color:var(--text-dim);margin-top:8px;">
+          💾 Data sparas automatiskt i din webbläsare. ${jobs.length} jobb sparade.
+        </p>
+      </div>
+      <div class="settings-section">
+        <h3>Datahantering</h3>
+        <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:16px;">
+          Exportera eller importera din jobbdata som JSON. Användbart för säkerhetskopiering eller flytt mellan enheter.
+        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <button id="exportDataBtn" class="btn-add-job" style="font-size:0.85rem;">📥 Exportera data</button>
+          <label for="importFileInput" class="btn-add-job" style="font-size:0.85rem;cursor:pointer;background:var(--surface);color:var(--text);border:1px solid var(--border);">
+            📤 Importera data
+          </label>
+          <input type="file" id="importFileInput" accept=".json" style="display:none;" />
+        </div>
       </div>
       <div class="settings-section">
         <h3>Tema</h3>
@@ -242,11 +358,23 @@ function renderSettings(container) {
       <div class="settings-section">
         <h3>Om Jobbtrackr</h3>
         <p style="font-size:0.9rem;color:var(--text-muted);line-height:1.6;">
-          Version 1.0.0 — 100% gratis för jobbsökare. Inget kreditkort krävs.
+          Version 1.0.0 — 100% gratis för jobbsökare. Inget kreditkort krävs.<br/>
+          <span style="font-size:0.82rem;color:var(--text-dim);">Data lagras lokalt i webbläsarens localStorage.</span>
         </p>
       </div>
     </div>
   `;
+
+  // Export button
+  document.getElementById('exportDataBtn').addEventListener('click', exportData);
+
+  // Import button
+  document.getElementById('importFileInput').addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+      importData(e.target.files[0]);
+      e.target.value = '';
+    }
+  });
 }
 
 // ─── Drag & Drop ───
@@ -303,21 +431,10 @@ function handleDrop(e) {
 
   if (!jobId || !newStatus) return;
 
-  // Update job status
   const job = jobs.find(j => j.id === jobId);
   if (job) {
-    job.status = newStatus;
-    // Update tags based on new status
-    const statusObj = STATUSES.find(s => s.id === newStatus);
-    if (statusObj) {
-      job.tags = [statusObj.label];
-      if (newStatus === 'hired') job.tags = ['✨ Anställd!'];
-      if (newStatus === 'offer') job.tags = ['🎉 Erbjudande!'];
-      if (newStatus === 'interview-booked') job.tags = ['📅 Bokad'];
-      if (newStatus === 'interview-done') job.tags = ['✅ Intervju klar'];
-      if (newStatus === 'waiting') job.tags = ['🕐 Väntar på besked'];
-    }
-    // Re-render the board
+    updateTagsForStatus(job, newStatus);
+    saveJobsDebounced();
     renderView('board');
   }
 }
@@ -363,28 +480,34 @@ function openJobModal(jobId) {
     </div>
     <div style="margin-bottom:20px;">
       <label style="font-size:0.8rem;color:var(--text-dim);display:block;margin-bottom:8px;">Noteringar</label>
-      <textarea style="width:100%;min-height:100px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:12px;font-family:'Outfit',sans-serif;font-size:0.9rem;resize:vertical;" placeholder="Lägg till noteringar..."></textarea>
+      <textarea id="jobNotesTextarea" style="width:100%;min-height:100px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:12px;font-family:'Outfit',sans-serif;font-size:0.9rem;resize:vertical;" placeholder="Lägg till noteringar...">${job.notes || ''}</textarea>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
       ${STATUSES.map(s => `
         <button class="status-btn" data-status="${s.id}" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:${s.id === job.status ? 'rgba(246,193,119,0.12)' : 'transparent'};color:${s.id === job.status ? 'var(--amber)' : 'var(--text-muted)'};cursor:pointer;font-size:0.75rem;font-family:'Outfit',sans-serif;">${s.label}</button>
       `).join('')}
     </div>
+    <div style="font-size:0.78rem;color:var(--text-dim);text-align:right;padding-top:8px;border-top:1px solid var(--border);">
+      Ändringar sparas automatiskt
+    </div>
   `;
+
+  // Auto-save notes on input
+  const notesTextarea = document.getElementById('jobNotesTextarea');
+  if (notesTextarea) {
+    notesTextarea.addEventListener('input', () => {
+      job.notes = notesTextarea.value;
+      saveJobsDebounced();
+    });
+  }
 
   // Status change buttons
   body.querySelectorAll('.status-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      job.status = btn.dataset.status;
-      const statusObj = STATUSES.find(s => s.id === job.status);
-      if (statusObj) {
-        job.tags = [statusObj.label];
-        if (job.status === 'hired') job.tags = ['✨ Anställd!'];
-        if (job.status === 'offer') job.tags = ['🎉 Erbjudande!'];
-        if (job.status === 'interview-booked') job.tags = ['📅 Bokad'];
-        if (job.status === 'interview-done') job.tags = ['✅ Intervju klar'];
-        if (job.status === 'waiting') job.tags = ['🕐 Väntar på besked'];
-      }
+      updateTagsForStatus(job, btn.dataset.status);
+      // Save notes before closing
+      if (notesTextarea) job.notes = notesTextarea.value;
+      saveJobs();
       modal.classList.remove('open');
       renderView('board');
     });
@@ -428,24 +551,26 @@ function openNewJobModal() {
   `;
 
   document.getElementById('saveNewJob').addEventListener('click', () => {
-    const title = document.getElementById('newJobTitle').value.trim();
+    const titleVal = document.getElementById('newJobTitle').value.trim();
     const company = document.getElementById('newJobCompany').value.trim();
     const location = document.getElementById('newJobLocation').value.trim() || 'Anges ej';
     const dueDate = document.getElementById('newJobDueDate').value;
-    if (!title || !company) return;
+    if (!titleVal || !company) return;
 
     const today = new Date().toISOString().split('T')[0];
     const newJob = {
       id: String(Date.now()),
-      title,
+      title: titleVal,
       company,
       location,
       status: 'saved',
-      tags: ['Sparad idag'],
+      tags: ['💾 Sparad'],
       dueDate: dueDate || '',
       appliedDate: today,
+      notes: '',
     };
     jobs.push(newJob);
+    saveJobs();
     modal.classList.remove('open');
     renderView('board');
   });
@@ -460,7 +585,6 @@ document.addEventListener('DOMContentLoaded', () => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
       navigate(link.getAttribute('href'));
-      // Close sidebar on mobile
       document.getElementById('sidebar').classList.remove('open');
     });
   });

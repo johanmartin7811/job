@@ -406,6 +406,53 @@ body {
 .modal-close:hover { color: var(--text); }
 .modal-body { padding: 24px; }
 
+/* ─── Save Indicator ─── */
+.save-indicator {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: rgba(40,200,64,0.9);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: 'Outfit', sans-serif;
+  z-index: 2000;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  box-shadow: 0 8px 24px rgba(40,200,64,0.3);
+}
+.save-indicator.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* ─── Import label styling ─── */
+label.btn-add-job {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  font-family: 'Outfit', sans-serif;
+  transition: all 0.2s;
+}
+label.btn-add-job:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: var(--text-muted);
+}
+
+/* ─── Status buttons in modal ─── */
+.status-btn:hover {
+  border-color: var(--amber) !important;
+  color: var(--text) !important;
+}
+
 /* ─── Scrollbar ─── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
