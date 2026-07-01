@@ -1,3 +1,77 @@
+// ─── Auth ───
+const AUTH_USERS_KEY = 'jobbtrackr_users';
+const AUTH_SESSION_KEY = 'jobbtrackr_session';
+
+function getUsers() {
+  try {
+    const data = localStorage.getItem(AUTH_USERS_KEY);
+    return data ? JSON.parse(data) : [];
+  } catch { return []; }
+}
+
+function saveUsers(users) {
+  localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+}
+
+function getSession() {
+  try {
+    return localStorage.getItem(AUTH_SESSION_KEY) || null;
+  } catch { return null; }
+}
+
+function setSession(email) {
+  if (email) localStorage.setItem(AUTH_SESSION_KEY, email);
+  else localStorage.removeItem(AUTH_SESSION_KEY);
+}
+
+function isLoggedIn() {
+  return getSession() !== null;
+}
+
+function simpleHash(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return 'h' + Math.abs(hash).toString(16);
+}
+
+function registerUser(email, password) {
+  const users = getUsers();
+  if (users.find(u => u.email === email)) {
+    return { success: false, error: 'E-postadressen finns redan.' };
+  }
+  if (password.length < 4) {
+    return { success: false, error: 'Lösenordet måste vara minst 4 tecken.' };
+  }
+  users.push({ email, passwordHash: simpleHash(password) });
+  saveUsers(users);
+  setSession(email);
+  return { success: true };
+}
+
+function loginUser(email, password) {
+  const users = getUsers();
+  const user = users.find(u => u.email === email);
+  if (!user || user.passwordHash !== simpleHash(password)) {
+    return { success: false, error: 'Fel e-post eller lösenord.' };
+  }
+  setSession(email);
+  return { success: true };
+}
+
+function logoutUser() {
+  setSession(null);
+  window.location.hash = '#/login';
+  renderAuthView();
+}
+
+function getCurrentUserEmail() {
+  return getSession();
+}
+
 // ─── localStorage Key ───
 const STORAGE_KEY = 'jobbtrackr_data';
 const DEFAULT_JOBS = [
@@ -23,7 +97,6 @@ function loadJobs() {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
       const parsed = JSON.parse(stored);
-      // Ensure all jobs have a notes field (backward compat)
       return parsed.map(j => ({ ...j, notes: j.notes || '' }));
     }
   } catch (e) {
@@ -41,14 +114,12 @@ function saveJobs() {
   }
 }
 
-// Debounced save to avoid rapid successive writes
 function saveJobsDebounced() {
   if (saveTimeout) clearTimeout(saveTimeout);
   saveTimeout = setTimeout(saveJobs, 200);
 }
 
 function showSaveIndicator() {
-  // Remove existing indicator
   const existing = document.getElementById('saveIndicator');
   if (existing) existing.remove();
 
@@ -58,10 +129,8 @@ function showSaveIndicator() {
   indicator.textContent = '✅ Sparad';
   document.body.appendChild(indicator);
 
-  // Trigger animation
   requestAnimationFrame(() => indicator.classList.add('visible'));
 
-  // Auto-hide after 1.5 seconds
   setTimeout(() => {
     indicator.classList.remove('visible');
     setTimeout(() => indicator.remove(), 400);
@@ -160,6 +229,127 @@ function updateTagsForStatus(job, newStatus) {
   else job.tags = [statusObj.label];
 }
 
+// ─── Auth View ───
+function renderAuthView() {
+  const appRoot = document.getElementById('app-root');
+  const sidebar = document.getElementById('sidebar');
+  const main = document.querySelector('.app-main');
+
+  // Hide sidebar and main content
+  sidebar.style.display = 'none';
+  main.style.display = 'none';
+
+  // Check if auth container already exists
+  let authContainer = document.getElementById('authContainer');
+  if (!authContainer) {
+    authContainer = document.createElement('div');
+    authContainer.id = 'authContainer';
+    appRoot.appendChild(authContainer);
+  }
+
+  const hash = window.location.hash.slice(1);
+  const isLogin = hash === '/login' || hash === '';
+
+  authContainer.style.display = 'flex';
+  authContainer.innerHTML = `
+    <div class="auth-card">
+      <div class="auth-logo">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" width="32" height="32">
+          <rect x="3" y="7" width="22" height="16" rx="3" stroke="#f6c177" stroke-width="2" fill="none"/>
+          <path d="M10 7V5a2 2 0 012-2h4a2 2 0 012 2v2" stroke="#7c6af7" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 13v4" stroke="#f6c177" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="14" cy="19" r="1" fill="#f6c177"/>
+        </svg>
+        Jobb<span class="logo-trackr">trackr</span>
+      </div>
+      <h1 class="auth-title">${isLogin ? 'Välkommen tillbaka' : 'Skapa konto'}</h1>
+      <p class="auth-subtitle">${isLogin ? 'Logga in för att fortsätta' : 'Registrera dig för att börja'}</p>
+
+      <form class="auth-form" id="authForm">
+        <div class="auth-field">
+          <label for="authEmail">E-post</label>
+          <input type="email" id="authEmail" placeholder="din@epost.se" required autocomplete="email" />
+        </div>
+        <div class="auth-field">
+          <label for="authPassword">Lösenord</label>
+          <input type="password" id="authPassword" placeholder="Minst 4 tecken" required minlength="4" autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
+        </div>
+        ${!isLogin ? `
+        <div class="auth-field">
+          <label for="authConfirm">Bekräfta lösenord</label>
+          <input type="password" id="authConfirm" placeholder="Skriv lösenordet igen" required minlength="4" />
+        </div>` : ''}
+        <div class="auth-error" id="authError"></div>
+        <button type="submit" class="auth-submit">${isLogin ? 'Logga in' : 'Skapa konto'}</button>
+      </form>
+
+      <p class="auth-switch">
+        ${isLogin ? 'Har du inget konto?' : 'Har du redan ett konto?'}
+        <a href="#/${isLogin ? 'register' : 'login'}" class="auth-switch-link">${isLogin ? 'Registrera dig' : 'Logga in'}</a>
+      </p>
+
+      <p class="auth-note">Data sparas lokalt i din webbläsare</p>
+    </div>
+  `;
+
+  // Form submission
+  document.getElementById('authForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const errorEl = document.getElementById('authError');
+    errorEl.textContent = '';
+
+    if (isLogin) {
+      const result = loginUser(email, password);
+      if (result.success) {
+        enterApp();
+      } else {
+        errorEl.textContent = result.error;
+      }
+    } else {
+      const confirm = document.getElementById('authConfirm').value;
+      if (password !== confirm) {
+        errorEl.textContent = 'Lösenorden matchar inte.';
+        return;
+      }
+      const result = registerUser(email, password);
+      if (result.success) {
+        enterApp();
+      } else {
+        errorEl.textContent = result.error;
+      }
+    }
+  });
+
+  // Switch links
+  authContainer.querySelectorAll('.auth-switch-link').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.location.hash = link.getAttribute('href');
+      renderAuthView();
+    });
+  });
+}
+
+function enterApp() {
+  const sidebar = document.getElementById('sidebar');
+  const main = document.querySelector('.app-main');
+  const authContainer = document.getElementById('authContainer');
+
+  sidebar.style.display = 'flex';
+  main.style.display = 'flex';
+  if (authContainer) authContainer.style.display = 'none';
+
+  // Update user info in sidebar
+  const email = getCurrentUserEmail();
+  document.getElementById('userName').textContent = email ? email.split('@')[0] : 'Användare';
+  document.getElementById('userAvatar').textContent = '👤';
+
+  window.location.hash = '#/board';
+  handleRoute();
+}
+
 // ─── Router ───
 function getHash() {
   return window.location.hash.slice(1) || '/board';
@@ -172,6 +362,24 @@ function navigate(hash) {
 
 function handleRoute() {
   const hash = getHash();
+
+  // Auth routes
+  if (hash === '/login' || hash === '/register' || hash === '') {
+    if (isLoggedIn()) {
+      window.location.hash = '#/board';
+      return;
+    }
+    renderAuthView();
+    return;
+  }
+
+  // Protected routes - check auth
+  if (!isLoggedIn()) {
+    window.location.hash = '#/login';
+    renderAuthView();
+    return;
+  }
+
   const parts = hash.split('/');
   const view = parts[1] || 'board';
 
@@ -348,6 +556,13 @@ function renderSettings(container) {
         </div>
       </div>
       <div class="settings-section">
+        <h3>Konto</h3>
+        <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:8px;">
+          Inloggad som: <strong style="color:var(--text);">${getCurrentUserEmail()}</strong>
+        </p>
+        <button id="logoutSettingsBtn" class="btn-add-job" style="font-size:0.85rem;background:transparent;color:var(--danger);border:1px solid rgba(255,95,87,0.3);">🚪 Logga ut</button>
+      </div>
+      <div class="settings-section">
         <h3>Tema</h3>
         <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:12px;">Mörkt tema (standard)</p>
         <div style="display:flex;gap:8px;">
@@ -365,16 +580,15 @@ function renderSettings(container) {
     </div>
   `;
 
-  // Export button
   document.getElementById('exportDataBtn').addEventListener('click', exportData);
-
-  // Import button
   document.getElementById('importFileInput').addEventListener('change', (e) => {
     if (e.target.files.length > 0) {
       importData(e.target.files[0]);
       e.target.value = '';
     }
   });
+  const logoutBtn = document.getElementById('logoutSettingsBtn');
+  if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
 }
 
 // ─── Drag & Drop ───
@@ -492,7 +706,6 @@ function openJobModal(jobId) {
     </div>
   `;
 
-  // Auto-save notes on input
   const notesTextarea = document.getElementById('jobNotesTextarea');
   if (notesTextarea) {
     notesTextarea.addEventListener('input', () => {
@@ -501,11 +714,9 @@ function openJobModal(jobId) {
     });
   }
 
-  // Status change buttons
   body.querySelectorAll('.status-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       updateTagsForStatus(job, btn.dataset.status);
-      // Save notes before closing
       if (notesTextarea) job.notes = notesTextarea.value;
       saveJobs();
       modal.classList.remove('open');
@@ -607,6 +818,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // Add job button
   document.getElementById('addJobBtn').addEventListener('click', openNewJobModal);
 
+  // Logout button in sidebar
+  document.getElementById('logoutBtn').addEventListener('click', logoutUser);
+
   // Modal close
   document.getElementById('modalClose').addEventListener('click', () => {
     document.getElementById('jobModal').classList.remove('open');
@@ -616,6 +830,11 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('jobModal').classList.remove('open');
     }
   });
+
+  // If logged in, show app directly; otherwise show auth
+  if (isLoggedIn()) {
+    enterApp();
+  }
 
   // Handle hash routing
   window.addEventListener('hashchange', handleRoute);
