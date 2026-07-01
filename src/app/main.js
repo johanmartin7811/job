@@ -108,6 +108,7 @@ function loadJobs() {
 function saveJobs() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+    generateNotifications();
     showSaveIndicator();
   } catch (e) {
     console.warn('Could not save to localStorage');
@@ -229,6 +230,228 @@ function updateTagsForStatus(job, newStatus) {
   else job.tags = [statusObj.label];
 }
 
+// ─── Notification System ───
+const NOTIF_KEY = 'jobbtrackr_notifications';
+const NOTIF_CHECKED_KEY = 'jobbtrackr_notif_checked';
+
+let notifications = [];
+let notificationPanelOpen = false;
+
+function loadNotifications() {
+  try {
+    const data = localStorage.getItem(NOTIF_KEY);
+    return data ? JSON.parse(data) : [];
+  } catch { return []; }
+}
+
+function saveNotifications() {
+  try {
+    localStorage.setItem(NOTIF_KEY, JSON.stringify(notifications));
+  } catch (e) { console.warn('Could not save notifications'); }
+}
+
+function getLastCheckedDate() {
+  try {
+    return localStorage.getItem(NOTIF_CHECKED_KEY) || null;
+  } catch { return null; }
+}
+
+function setLastCheckedDate(date) {
+  try {
+    localStorage.setItem(NOTIF_CHECKED_KEY, date || new Date().toISOString());
+  } catch {}
+}
+
+function addNotification(type, title, message, jobId) {
+  // Avoid duplicate notifications of the same type for the same job
+  const exists = notifications.find(n => n.type === type && n.jobId === jobId);
+  if (exists) return;
+
+  const notif = {
+    id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6),
+    type,
+    title,
+    message,
+    jobId: jobId || null,
+    createdAt: new Date().toISOString(),
+    read: false,
+  };
+  notifications.unshift(notif);
+  saveNotifications();
+  updateNotificationBadge();
+  return notif;
+}
+
+function generateNotifications() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayStr = today.toISOString().split('T')[0];
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().split('T')[0];
+
+  notifications = loadNotifications();
+
+  jobs.forEach(job => {
+    // 1. Interview booked: reminder day before and same day
+    if (job.status === 'interview-booked' && job.dueDate) {
+      if (job.dueDate === todayStr) {
+        addNotification('interview_today', '🔔 Intervju idag!', `${job.title} på ${job.company} — ${job.location}`, job.id);
+      } else if (job.dueDate === tomorrowStr) {
+        addNotification('interview_tomorrow', '⏰ Intervju imorgon', `${job.title} på ${job.company} — ${job.location}`, job.id);
+      }
+    }
+
+    // 2. Waiting for response for 7+ days
+    if (job.status === 'waiting' && job.appliedDate) {
+      const applied = new Date(job.appliedDate);
+      const daysSince = Math.floor((today - applied) / (1000 * 60 * 60 * 24));
+      if (daysSince >= 7) {
+        addNotification('followup', '🕐 Dags för uppföljning', `${job.title} på ${job.company} — har varit i "${STATUSES.find(s => s.id === 'waiting')?.label}" i ${daysSince} dagar`, job.id);
+      }
+    }
+
+    // 3. Overdue due date
+    if (job.dueDate) {
+      const due = new Date(job.dueDate);
+      const daysOverdue = Math.floor((today - due) / (1000 * 60 * 60 * 24));
+      if (daysOverdue > 0 && job.status !== 'hired' && job.status !== 'offer') {
+        addNotification('overdue', '⏰ Förfallodatum passerat', `${job.title} på ${job.company} — förfallen för ${daysOverdue} dag sedan`, job.id);
+      }
+    }
+
+    // 4. Offer received - congratulations
+    if (job.status === 'offer') {
+      addNotification('offer', '🎉 Erbjudande mottaget!', `${job.title} på ${job.company} — grattis!`, job.id);
+    }
+  });
+
+  updateNotificationBadge();
+}
+
+function requestBrowserNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function sendBrowserNotification(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body, icon: '/favicon.ico' });
+    } catch {}
+  }
+}
+
+function getUnreadCount() {
+  return notifications.filter(n => !n.read).length;
+}
+
+function updateNotificationBadge() {
+  const badge = document.getElementById('notificationBadge');
+  if (!badge) return;
+  const count = getUnreadCount();
+  badge.textContent = count > 99 ? '99+' : count;
+  badge.classList.toggle('has-count', count > 0);
+}
+
+function markAllNotificationsRead() {
+  notifications.forEach(n => { n.read = true; });
+  saveNotifications();
+  updateNotificationBadge();
+  renderNotificationPanel();
+}
+
+function markNotificationRead(id) {
+  const notif = notifications.find(n => n.id === id);
+  if (notif) {
+    notif.read = true;
+    saveNotifications();
+    updateNotificationBadge();
+    renderNotificationPanel();
+  }
+}
+
+function renderNotificationPanel() {
+  const list = document.getElementById('notifList');
+  if (!list) return;
+
+  if (notifications.length === 0) {
+    list.innerHTML = `
+      <div class="notif-empty">
+        <div class="notif-empty-icon">🔔</div>
+        <div>Inga notiser</div>
+        <div style="font-size:0.78rem;color:var(--text-dim);">Du får notiser om intervjuer, uppföljningar och förfallodatum</div>
+      </div>
+    `;
+    return;
+  }
+
+  list.innerHTML = notifications.map(n => {
+    const created = new Date(n.createdAt);
+    const dateStr = created.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return `
+      <div class="notif-item ${n.read ? '' : 'unread'}" data-notif-id="${n.id}">
+        <div class="notif-item-icon">${n.title.split(' ')[0]}</div>
+        <div class="notif-item-content">
+          <div class="notif-item-title">${n.title}</div>
+          <div class="notif-item-message">${n.message}</div>
+          <div class="notif-item-date">${dateStr}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Click to mark as read
+  list.querySelectorAll('.notif-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const id = item.dataset.notifId;
+      if (id) {
+        markNotificationRead(id);
+        // Navigate to the job if it has a jobId
+        const notif = notifications.find(n => n.id === id);
+        if (notif && notif.jobId) {
+          const job = jobs.find(j => j.id === notif.jobId);
+          if (job) {
+            closeNotificationPanel();
+            // Open the job modal
+            setTimeout(() => openJobModal(job.id), 300);
+          }
+        }
+      }
+    });
+  });
+}
+
+function openNotificationPanel() {
+  const panel = document.getElementById('notifPanel');
+  const overlay = document.getElementById('notifOverlay');
+  if (panel) {
+    panel.classList.add('open');
+    overlay.classList.add('open');
+    notificationPanelOpen = true;
+    renderNotificationPanel();
+  }
+}
+
+function closeNotificationPanel() {
+  const panel = document.getElementById('notifPanel');
+  const overlay = document.getElementById('notifOverlay');
+  if (panel) {
+    panel.classList.remove('open');
+    overlay.classList.remove('open');
+    notificationPanelOpen = false;
+  }
+}
+
+function toggleNotificationPanel() {
+  if (notificationPanelOpen) {
+    closeNotificationPanel();
+  } else {
+    openNotificationPanel();
+  }
+}
+
 // ─── Auth View ───
 function renderAuthView() {
   const appRoot = document.getElementById('app-root');
@@ -345,6 +568,10 @@ function enterApp() {
   const email = getCurrentUserEmail();
   document.getElementById('userName').textContent = email ? email.split('@')[0] : 'Användare';
   document.getElementById('userAvatar').textContent = '👤';
+
+  // Generate notifications and request permission
+  generateNotifications();
+  requestBrowserNotificationPermission();
 
   window.location.hash = '#/board';
   handleRoute();
@@ -820,6 +1047,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Logout button in sidebar
   document.getElementById('logoutBtn').addEventListener('click', logoutUser);
+
+  // Notification button
+  document.getElementById('notificationBtn').addEventListener('click', toggleNotificationPanel);
+
+  // Notification overlay close
+  document.getElementById('notifOverlay').addEventListener('click', closeNotificationPanel);
+
+  // Notification panel close
+  document.getElementById('notifClose').addEventListener('click', closeNotificationPanel);
+
+  // Clear all notifications
+  document.getElementById('notifClearAll').addEventListener('click', markAllNotificationsRead);
 
   // Modal close
   document.getElementById('modalClose').addEventListener('click', () => {
