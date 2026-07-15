@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "server": "node server/index.js",
+    "start": "node server/index.js & vite --host 0.0.0.0 --port 3000"
   },
   "repository": {
     "type": "git",
@@ -22,5 +24,12 @@
   "homepage": "https://github.com/johanmartin7811/job#readme",
   "devDependencies": {
     "vite": "^8.1.0"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^12.11.1",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3"
   }
 }

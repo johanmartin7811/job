@@ -1,75 +1,136 @@
-// ─── Auth ───
-const AUTH_USERS_KEY = 'jobbtrackr_users';
-const AUTH_SESSION_KEY = 'jobbtrackr_session';
+// ─── API ───
+const API_BASE = '/api';
+let authToken = localStorage.getItem('jobbtrackr_token') || null;
+let currentUser = null;
 
-function getUsers() {
-  try {
-    const data = localStorage.getItem(AUTH_USERS_KEY);
-    return data ? JSON.parse(data) : [];
-  } catch { return []; }
+async function apiRequest(method, path, body = null) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : null,
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Ett fel uppstod');
+  return data;
 }
 
-function saveUsers(users) {
-  localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
-}
-
-function getSession() {
-  try {
-    return localStorage.getItem(AUTH_SESSION_KEY) || null;
-  } catch { return null; }
-}
-
-function setSession(email) {
-  if (email) localStorage.setItem(AUTH_SESSION_KEY, email);
-  else localStorage.removeItem(AUTH_SESSION_KEY);
+function setToken(token) {
+  authToken = token;
+  if (token) localStorage.setItem('jobbtrackr_token', token);
+  else localStorage.removeItem('jobbtrackr_token');
 }
 
 function isLoggedIn() {
-  return getSession() !== null;
+  return authToken !== null;
 }
 
-function simpleHash(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash; // Convert to 32bit integer
-  }
-  return 'h' + Math.abs(hash).toString(16);
+function getCurrentUserEmail() {
+  return currentUser ? currentUser.email : null;
 }
 
-function registerUser(email, password) {
-  const users = getUsers();
-  if (users.find(u => u.email === email)) {
-    return { success: false, error: 'E-postadressen finns redan.' };
+async function registerUser(email, password) {
+  if (password.length < 4) return { success: false, error: 'Lösenordet måste vara minst 4 tecken.' };
+  try {
+    const data = await apiRequest('POST', '/register', { email, password });
+    setToken(data.token);
+    currentUser = data.user;
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
   }
-  if (password.length < 4) {
-    return { success: false, error: 'Lösenordet måste vara minst 4 tecken.' };
-  }
-  users.push({ email, passwordHash: simpleHash(password) });
-  saveUsers(users);
-  setSession(email);
-  return { success: true };
 }
 
-function loginUser(email, password) {
-  const users = getUsers();
-  const user = users.find(u => u.email === email);
-  if (!user || user.passwordHash !== simpleHash(password)) {
-    return { success: false, error: 'Fel e-post eller lösenord.' };
+async function loginUser(email, password) {
+  try {
+    const data = await apiRequest('POST', '/login', { email, password });
+    setToken(data.token);
+    currentUser = data.user;
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
   }
-  setSession(email);
-  return { success: true };
 }
 
-function logoutUser() {
-  setSession(null);
+async function logoutUser() {
+  setToken(null);
+  currentUser = null;
+  jobs = [];
   window.location.hash = '#/login';
   renderAuthView();
 }
 
-function getCurrentUserEmail() {
-  return getSession();
+async function verifySession() {
+  if (!authToken) return false;
+  try {
+    const data = await apiRequest('GET', '/me');
+    currentUser = data.user;
+    return true;
+  } catch {
+    setToken(null);
+    currentUser = null;
+    return false;
+  }
+}
+
+// ─── Jobs API ───
+async function loadJobsFromAPI() {
+  try {
+    const data = await apiRequest('GET', '/jobs');
+    jobs = data.map(j => ({
+      id: String(j.id),
+      title: j.title,
+      company: j.company,
+      location: j.location,
+      status: j.status,
+      dueDate: j.due_date || '',
+      appliedDate: j.applied_date || '',
+      notes: j.notes || '',
+      tags: j.tags || [],
+    }));
+    return jobs;
+  } catch {
+    jobs = [];
+    return jobs;
+  }
+}
+
+async function saveJobsToAPI() {
+  try {
+    // Save all jobs by creating/updating each one
+    for (const job of jobs) {
+      const payload = {
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        status: job.status,
+        dueDate: job.dueDate,
+        appliedDate: job.appliedDate,
+        notes: job.notes || '',
+        tags: job.tags,
+      };
+      if (job.id && !job.id.startsWith('new_')) {
+        await apiRequest('PUT', `/jobs/${job.id}`, payload);
+      } else {
+        const data = await apiRequest('POST', '/jobs', payload);
+        job.id = String(data.id);
+      }
+    }
+    showSaveIndicator();
+  } catch (e) {
+    console.warn('Could not save to server:', e);
+  }
+}
+
+async function deleteJobFromAPI(jobId) {
+  try {
+    await apiRequest('DELETE', `/jobs/${jobId}`);
+  } catch (e) {
+    console.warn('Could not delete job:', e);
+  }
 }
 
 // ─── localStorage Key ───
@@ -93,26 +154,24 @@ const DEFAULT_JOBS = [
 let saveTimeout = null;
 
 function loadJobs() {
+  // Initial load from localStorage for backward compat
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem('jobbtrackr_data_backup');
     if (stored) {
       const parsed = JSON.parse(stored);
       return parsed.map(j => ({ ...j, notes: j.notes || '' }));
     }
-  } catch (e) {
-    console.warn('Could not load from localStorage, using defaults');
-  }
+  } catch {}
   return JSON.parse(JSON.stringify(DEFAULT_JOBS));
 }
 
 function saveJobs() {
+  // Save to API and also backup to localStorage
+  saveJobsToAPI();
+  // Also backup to localStorage
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
-    generateNotifications();
-    showSaveIndicator();
-  } catch (e) {
-    console.warn('Could not save to localStorage');
-  }
+    localStorage.setItem('jobbtrackr_data_backup', JSON.stringify(jobs));
+  } catch {}
 }
 
 function saveJobsDebounced() {
@@ -516,7 +575,7 @@ function renderAuthView() {
   `;
 
   // Form submission
-  document.getElementById('authForm').addEventListener('submit', (e) => {
+  document.getElementById('authForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('authEmail').value.trim();
     const password = document.getElementById('authPassword').value;
@@ -524,7 +583,7 @@ function renderAuthView() {
     errorEl.textContent = '';
 
     if (isLogin) {
-      const result = loginUser(email, password);
+      const result = await loginUser(email, password);
       if (result.success) {
         enterApp();
       } else {
@@ -536,7 +595,7 @@ function renderAuthView() {
         errorEl.textContent = 'Lösenorden matchar inte.';
         return;
       }
-      const result = registerUser(email, password);
+      const result = await registerUser(email, password);
       if (result.success) {
         enterApp();
       } else {
@@ -555,10 +614,17 @@ function renderAuthView() {
   });
 }
 
-function enterApp() {
+async function enterApp() {
   const sidebar = document.getElementById('sidebar');
   const main = document.querySelector('.app-main');
   const authContainer = document.getElementById('authContainer');
+
+  // Verify session and load jobs from API
+  const sessionValid = await verifySession();
+  if (!sessionValid) {
+    renderAuthView();
+    return;
+  }
 
   sidebar.style.display = 'flex';
   main.style.display = 'flex';
@@ -568,6 +634,9 @@ function enterApp() {
   const email = getCurrentUserEmail();
   document.getElementById('userName').textContent = email ? email.split('@')[0] : 'Användare';
   document.getElementById('userAvatar').textContent = '👤';
+
+  // Load jobs from API
+  await loadJobsFromAPI();
 
   // Generate notifications and request permission
   generateNotifications();
@@ -1073,9 +1142,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // If logged in, show app directly; otherwise show auth
   if (isLoggedIn()) {
     enterApp();
+  } else {
+    handleRoute();
   }
 
   // Handle hash routing
   window.addEventListener('hashchange', handleRoute);
-  handleRoute();
 });
