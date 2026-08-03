@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jobbtrackr — Länk-hämtning Demo</title>
+  <meta name="description" content="Testa Jobbtrackrs automatiska länk-hämtning från jobbsajter." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: #191724;
+      color: #e0def4;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    :root {
+      --bg: #191724;
+      --surface: #1f1d2e;
+      --amber: #f6c177;
+      --purple: #7c6af7;
+      --text: #e0def4;
+      --text-muted: #908caa;
+      --text-dim: #6e6a86;
+      --border: rgba(246,193,119,0.08);
+      --glass-bg: rgba(31,29,46,0.55);
+      --glass-border: rgba(246,193,119,0.07);
+    }
+    .container { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    
+    header {
+      padding: 40px 0 20px;
+      text-align: center;
+    }
+    .logo {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 1.4rem; font-weight: 700;
+      color: var(--text); text-decoration: none;
+    }
+    .logo-trackr { color: var(--amber); }
+    h1 { font-size: 2rem; font-weight: 700; margin: 32px 0 8px; }
+    .subtitle { color: var(--text-muted); font-size: 1rem; margin-bottom: 32px; }
+    
+    .demo-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px; padding: 32px;
+      margin-bottom: 24px;
+    }
+    .demo-card h2 { font-size: 1.2rem; font-weight: 600; margin-bottom: 16px; }
+    .demo-card h2 .highlight { color: var(--amber); }
+    
+    .input-group {
+      display: flex; gap: 12px; margin-bottom: 16px;
+    }
+    .input-group input {
+      flex: 1;
+      background: rgba(25,23,36,0.6);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px; padding: 12px 16px;
+      color: var(--text); font-family: 'Outfit', sans-serif;
+      font-size: 0.95rem;
+      transition: border-color 0.3s;
+    }
+    .input-group input:focus {
+      outline: none;
+      border-color: var(--amber);
+    }
+    .input-group input::placeholder { color: var(--text-dim); }
+    
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 24px; border-radius: 10px;
+      font-weight: 600; font-size: 0.95rem;
+      border: none; cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-primary {
+      background: var(--amber); color: #191724;
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(246,193,119,0.2); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-secondary {
+      background: transparent; color: var(--text-muted);
+      border: 1px solid rgba(224,222,244,0.15);
+    }
+    .btn-secondary:hover { background: rgba(224,222,244,0.05); }
+    
+    .result-box {
+      background: rgba(25,23,36,0.5);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px; padding: 20px;
+      margin-top: 16px;
+      min-height: 60px;
+    }
+    .result-box .label {
+      font-size: 0.75rem; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+    .result-box .value {
+      font-size: 1rem; font-weight: 500; color: var(--text);
+      margin-bottom: 12px;
+    }
+    .result-box .value:last-child { margin-bottom: 0; }
+    .result-box .value .tag {
+      display: inline-block;
+      font-size: 0.7rem; padding: 2px 8px; border-radius: 4px;
+      margin-left: 8px; font-weight: 500;
+    }
+    .tag-amber { background: rgba(246,193,119,0.12); color: var(--amber); }
+    .tag-purple { background: rgba(124,106,247,0.12); color: var(--purple); }
+    
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(25,23,36,0.2);
+      border-top-color: #191724;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    
+    .error { color: #ff5f57; font-size: 0.9rem; margin-top: 8px; }
+    .success { color: #28c840; font-size: 0.9rem; margin-top: 8px; }
+    
+    .sites-list {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+    }
+    .site-tag {
+      font-size: 0.8rem; padding: 4px 12px;
+      background: rgba(124,106,247,0.08);
+      border: 1px solid rgba(124,106,247,0.12);
+      border-radius: 100px; color: var(--purple);
+    }
+    
+    .back-link {
+      display: inline-block; margin-top: 24px;
+      color: var(--text-muted); font-size: 0.9rem;
+      text-decoration: none; transition: color 0.3s;
+    }
+    .back-link:hover { color: var(--amber); }
+    
+    @media (max-width: 600px) {
+      .input-group { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+          <rect x="3" y="7" width="22" height="16" rx="3" stroke="#f6c177" stroke-width="2" fill="none"/>
+          <path d="M10 7V5a2 2 0 012-2h4a2 2 0 012 2v2" stroke="#7c6af7" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 13v4" stroke="#f6c177" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="14" cy="19" r="1" fill="#f6c177"/>
+        </svg>
+        Jobb<span class="logo-trackr">trackr</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>🔗 Automatisk länk-hämtning</h1>
+    <p class="subtitle">Klistra in en jobbannons-URL och få titel, företag och stad ifyllt automatiskt.</p>
+
+    <div class="demo-card">
+      <h2>Testa <span class="highlight">länk-hämtningen</span></h2>
+      <div class="input-group">
+        <input type="url" id="urlInput" placeholder="Klistra in en jobbannons-URL här..." />
+        <button class="btn btn-primary" id="fetchBtn" onclick="fetchJobData()">Hämta data →</button>
+      </div>
+      <p style="font-size:0.8rem;color:var(--text-dim);margin-bottom:8px;">
+        Fungerar bäst med Arbetsförmedlingen, LinkedIn, Manpower, Randstad, Academic Work och fler.
+      </p>
+      <div class="sites-list" id="sitesList"></div>
+      <div id="resultBox" class="result-box" style="display:none;">
+        <div class="label">Titel</div>
+        <div class="value" id="resultTitle">—</div>
+        <div class="label">Företag</div>
+        <div class="value" id="resultCompany">—</div>
+        <div class="label">Stad</div>
+        <div class="value" id="resultCity">—</div>
+        <div class="label" style="margin-top:8px;">Källa</div>
+        <div class="value" id="resultSource">—</div>
+      </div>
+      <div id="statusMessage"></div>
+    </div>
+
+    <div class="demo-card">
+      <h2>📝 <span class="highlight">Fyll i manuellt</span></h2>
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:16px;">
+        Fungerar inte länk-hämtningen? Fyll i uppgifterna manuellt nedan.
+      </p>
+      <div style="display:grid;grid-template-columns:1fr;gap:12px;">
+        <input type="text" id="manualTitle" placeholder="Jobbtitel" style="background:rgba(25,23,36,0.6);border:1px solid var(--glass-border);border-radius:10px;padding:12px 16px;color:var(--text);font-family:'Outfit',sans-serif;font-size:0.95rem;" />
+        <input type="text" id="manualCompany" placeholder="Företag" style="background:rgba(25,23,36,0.6);border:1px solid var(--glass-border);border-radius:10px;padding:12px 16px;color:var(--text);font-family:'Outfit',sans-serif;font-size:0.95rem;" />
+        <input type="text" id="manualCity" placeholder="Stad" style="background:rgba(25,23,36,0.6);border:1px solid var(--glass-border);border-radius:10px;padding:12px 16px;color:var(--text);font-family:'Outfit',sans-serif;font-size:0.95rem;" />
+      </div>
+    </div>
+
+    <a href="/" class="back-link">← Tillbaka till startsidan</a>
+  </main>
+
+  <script type="module">
+    import { fetchJobData, getKnownSites } from '/src/job-link-parser.js';
+
+    // Visa kända sajter
+    const sitesList = document.getElementById('sitesList');
+    const sites = getKnownSites();
+    sites.forEach(site => {
+      const tag = document.createElement('span');
+      tag.className = 'site-tag';
+      tag.textContent = site.name;
+      sitesList.appendChild(tag);
+    });
+
+    // Gör fetchJobData globalt tillgänglig för onclick
+    window.fetchJobData = async function() {
+      const urlInput = document.getElementById('urlInput');
+      const fetchBtn = document.getElementById('fetchBtn');
+      const resultBox = document.getElementById('resultBox');
+      const statusMsg = document.getElementById('statusMessage');
+      const url = urlInput.value.trim();
+
+      // Återställ
+      resultBox.style.display = 'none';
+      statusMsg.innerHTML = '';
+      fetchBtn.disabled = true;
+      fetchBtn.innerHTML = '<span class="spinner"></span> Hämtar...';
+
+      if (!url) {
+        statusMsg.innerHTML = '<div class="error">Ange en URL</div>';
+        fetchBtn.disabled = false;
+        fetchBtn.innerHTML = 'Hämta data →';
+        return;
+      }
+
+      try {
+        const data = await fetchJobData(url);
+        
+        document.getElementById('resultTitle').innerHTML = data.title + ' <span class="tag tag-amber">' + data.source + '</span>';
+        document.getElementById('resultCompany').textContent = data.company || '—';
+        document.getElementById('resultCity').textContent = data.city || '—';
+        document.getElementById('resultSource').textContent = data.source;
+        
+        resultBox.style.display = 'block';
+        statusMsg.innerHTML = '<div class="success">✅ Data hämtad!</div>';
+
+        // Fyll i manuella fält
+        document.getElementById('manualTitle').value = data.title || '';
+        document.getElementById('manualCompany').value = data.company || '';
+        document.getElementById('manualCity').value = data.city || '';
+      } catch (error) {
+        statusMsg.innerHTML = '<div class="error">❌ ' + error.message + '</div>';
+      } finally {
+        fetchBtn.disabled = false;
+        fetchBtn.innerHTML = 'Hämta data →';
+      }
+    };
+
+    // Enter-tangent i URL-fältet
+    document.getElementById('urlInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.fetchJobData();
+    });
+  </script>
+</body>
+</html>

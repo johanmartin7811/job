@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jobbtrackr — App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/app/styles.css" />
+</head>
+<body>
+  <div id="app-root">
+    <aside class="app-sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+          <rect x="3" y="7" width="22" height="16" rx="3" stroke="#f6c177" stroke-width="2" fill="none"/>
+          <path d="M10 7V5a2 2 0 012-2h4a2 2 0 012 2v2" stroke="#7c6af7" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 13v4" stroke="#f6c177" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="14" cy="19" r="1" fill="#f6c177"/>
+        </svg>
+        Jobb<span class="logo-trackr">trackr</span>
+      </div>
+      <nav class="sidebar-nav" id="sidebarNav">
+        <a href="#/board" class="sidebar-link active" data-view="board">
+          <span class="sidebar-icon">📋</span>
+          <span>Anslagstavla</span>
+        </a>
+        <a href="#/stats" class="sidebar-link" data-view="stats">
+          <span class="sidebar-icon">📊</span>
+          <span>Statistik</span>
+        </a>
+        <a href="#/settings" class="sidebar-link" data-view="settings">
+          <span class="sidebar-icon">⚙️</span>
+          <span>Inställningar</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user" id="sidebarUser">
+          <div class="sidebar-user-avatar" id="userAvatar">👤</div>
+          <div class="sidebar-user-info">
+            <div class="sidebar-user-name" id="userName">Användare</div>
+            <button class="sidebar-logout" id="logoutBtn">Logga ut</button>
+          </div>
+        </div>
+        <a href="/" class="sidebar-link" style="margin-top:8px;">
+          <span class="sidebar-icon">←</span>
+          <span>Tillbaka till startsidan</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-header">
+        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Växla meny">☰</button>
+        <div class="header-search">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="search-input" placeholder="Sök jobb, företag..." />
+        </div>
+        <div class="header-actions">
+          <button class="btn-notification" id="notificationBtn" aria-label="Notiser">
+            🔔
+            <span class="notification-badge" id="notificationBadge">0</span>
+          </button>
+          <button class="btn-add-job" id="addJobBtn">+ Nytt jobb</button>
+        </div>
+      </header>
+
+      <main class="app-content" id="appContent">
+        <!-- Router content rendered here -->
+      </main>
+    </div>
+
+    <!-- Job Detail Modal -->
+    <div class="modal-overlay" id="jobModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 class="modal-title" id="modalTitle">Jobbdetaljer</h2>
+          <button class="modal-close" id="modalClose">✕</button>
+        </div>
+        <div class="modal-body" id="modalBody">
+          <!-- Dynamic content -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Notification Panel -->
+    <div class="notif-overlay" id="notifOverlay"></div>
+    <div class="notif-panel" id="notifPanel">
+      <div class="notif-header">
+        <h3 class="notif-title">🔔 Notiser</h3>
+        <button class="notif-close" id="notifClose">✕</button>
+      </div>
+      <div class="notif-list" id="notifList">
+        <!-- Dynamic content -->
+      </div>
+      <div class="notif-footer">
+        <button class="notif-clear-all" id="notifClearAll">Markera alla som lästa</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/app/main.js"></script>
+</body>
+</html>

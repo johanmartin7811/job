@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jobbtrackr — Din jobbsökning. Organiserad. Äntligen.</title>
+  <meta name="description" content="Jobbtrackr samlar alla dina ansökningar på ett ställe med automatiska påminnelser, kontakthistorik och Kanban-bräde." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── Reset & Base ─── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: #191724;
+      color: #e0def4;
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    :root {
+      --bg: #191724;
+      --surface: #1f1d2e;
+      --surface-light: rgba(31,29,46,0.65);
+      --amber: #f6c177;
+      --purple: #7c6af7;
+      --text: #e0def4;
+      --text-muted: #908caa;
+      --text-dim: #6e6a86;
+      --border: rgba(246,193,119,0.08);
+      --glass-bg: rgba(31,29,46,0.55);
+      --glass-border: rgba(246,193,119,0.07);
+      --max-w: 1200px;
+    }
+    a { color: var(--amber); text-decoration: none; transition: color 0.3s; }
+    a:hover { color: #f9d08e; }
+    img { max-width: 100%; display: block; }
+    .container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
+
+    /* ─── Navigation ─── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+      padding: 16px 0;
+      transition: background 0.4s, backdrop-filter 0.4s, box-shadow 0.4s;
+    }
+    nav.scrolled {
+      background: rgba(25,23,36,0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 1px 0 var(--border);
+    }
+    nav .container {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 1.4rem; font-weight: 700;
+    }
+    .logo-trackr { color: var(--amber); }
+    .logo svg { width: 28px; height: 28px; }
+    .nav-links {
+      display: flex; align-items: center; gap: 32px;
+      list-style: none;
+    }
+    .nav-links a {
+      color: var(--text-muted); font-size: 0.9rem; font-weight: 500;
+      transition: color 0.3s; position: relative;
+    }
+    .nav-links a::after {
+      content: ''; position: absolute; bottom: -4px; left: 0; width: 0;
+      height: 2px; background: var(--amber);
+      transition: width 0.3s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a:hover::after { width: 100%; }
+    .nav-cta {
+      background: var(--amber); color: #191724 !important;
+      padding: 8px 20px; border-radius: 8px; font-weight: 600 !important;
+    }
+    .nav-cta::after { display: none !important; }
+    .nav-cta:hover { background: #f9d08e !important; color: #191724 !important; }
+
+    /* Hamburger */
+    .hamburger {
+      display: none; flex-direction: column; gap: 5px; cursor: pointer;
+      background: none; border: none; padding: 4px;
+    }
+    .hamburger span {
+      width: 24px; height: 2px; background: var(--text);
+      border-radius: 2px; transition: 0.3s;
+    }
+    .hamburger.active span:nth-child(1) { transform: rotate(45deg) translate(5px,5px); }
+    .hamburger.active span:nth-child(2) { opacity: 0; }
+    .hamburger.active span:nth-child(3) { transform: rotate(-45deg) translate(5px,-5px); }
+
+    @media (max-width: 768px) {
+      .hamburger { display: flex; }
+      .nav-links {
+        position: fixed; top: 0; right: -100%; width: 280px; height: 100vh;
+        background: rgba(25,23,36,0.96); backdrop-filter: blur(20px);
+        flex-direction: column; padding: 80px 32px 32px; gap: 24px;
+        transition: right 0.4s ease; border-left: 1px solid var(--border);
+      }
+      .nav-links.open { right: 0; }
+    }
+
+    /* ─── Floating Orbs ─── */
+    .orb {
+      position: fixed; border-radius: 50%; pointer-events: none;
+      filter: blur(80px); z-index: 0;
+    }
+    .orb-1 {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(124,106,247,0.12), transparent 70%);
+      top: -100px; left: -150px;
+      animation: orbFloat1 25s ease-in-out infinite;
+    }
+    .orb-2 {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(246,193,119,0.08), transparent 70%);
+      bottom: -100px; right: -100px;
+      animation: orbFloat2 30s ease-in-out infinite;
+    }
+    .orb-3 {
+      width: 350px; height: 350px;
+      background: radial-gradient(circle, rgba(124,106,247,0.06), transparent 70%);
+      top: 50%; left: 50%; transform: translate(-50%,-50%);
+      animation: orbFloat3 20s ease-in-out infinite;
+    }
+    @keyframes orbFloat1 {
+      0%, 100% { transform: translate(0,0) scale(1); }
+      33% { transform: translate(120px,80px) scale(1.1); }
+      66% { transform: translate(-60px,120px) scale(0.95); }
+    }
+    @keyframes orbFloat2 {
+      0%, 100% { transform: translate(0,0) scale(1); }
+      33% { transform: translate(-100px,-60px) scale(1.15); }
+      66% { transform: translate(60px,-100px) scale(0.9); }
+    }
+    @keyframes orbFloat3 {
+      0%, 100% { transform: translate(-50%,-50%) scale(1); }
+      33% { transform: translate(-40%,-60%) scale(1.2); }
+      66% { transform: translate(-60%,-40%) scale(0.85); }
+    }
+
+    /* ─── Hero ─── */
+    .hero {
+      position: relative; z-index: 1;
+      min-height: 100vh; display: flex; align-items: center;
+      padding: 120px 0 80px;
+    }
+    .hero .container {
+      display: grid; grid-template-columns: 1fr 1.1fr; gap: 64px;
+      align-items: center;
+    }
+    .hero-content { position: relative; z-index: 2; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(124,106,247,0.12); color: var(--purple);
+      padding: 6px 16px; border-radius: 100px;
+      font-size: 0.85rem; font-weight: 600; margin-bottom: 20px;
+      border: 1px solid rgba(124,106,247,0.15);
+    }
+    .hero h1 {
+      font-size: 3.4rem; font-weight: 800; line-height: 1.1;
+      letter-spacing: -0.02em; margin-bottom: 20px;
+    }
+    .hero h1 .highlight {
+      background: linear-gradient(135deg, var(--amber), #f9d08e);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p {
+      font-size: 1.1rem; color: var(--text-muted);
+      max-width: 520px; margin-bottom: 36px;
+      line-height: 1.7;
+    }
+    .hero-buttons { display: flex; gap: 16px; flex-wrap: wrap; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--amber); color: #191724;
+      padding: 14px 32px; border-radius: 10px;
+      font-weight: 600; font-size: 1rem;
+      transition: transform 0.3s, box-shadow 0.3s;
+      border: none; cursor: pointer; font-family: 'Outfit', sans-serif;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(246,193,119,0.25); color: #191724; }
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: transparent; color: var(--text);
+      padding: 14px 32px; border-radius: 10px;
+      font-weight: 500; font-size: 1rem;
+      border: 1px solid rgba(224,222,244,0.15);
+      transition: background 0.3s, border-color 0.3s;
+      cursor: pointer; font-family: 'Outfit', sans-serif;
+    }
+    .btn-secondary:hover { background: rgba(224,222,244,0.05); border-color: rgba(224,222,244,0.25); color: var(--text); }
+
+    /* Hero Kanban Mockup */
+    .hero-mockup {
+      position: relative; z-index: 2;
+      background: rgba(31,29,46,0.6);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px; padding: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 80px rgba(124,106,247,0.06);
+      transform: perspective(1000px) rotateY(-3deg) rotateX(2deg);
+      transition: transform 0.6s ease;
+    }
+    .hero-mockup:hover { transform: perspective(1000px) rotateY(0deg) rotateX(0deg); }
+    .mockup-header {
+      display: flex; align-items: center; gap: 12px;
+      padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.04);
+      margin-bottom: 16px;
+    }
+    .mockup-dots { display: flex; gap: 6px; }
+    .mockup-dots span {
+      width: 10px; height: 10px; border-radius: 50%;
+    }
+    .mockup-dots span:nth-child(1) { background: #ff5f57; }
+    .mockup-dots span:nth-child(2) { background: #febc2e; }
+    .mockup-dots span:nth-child(3) { background: #28c840; }
+    .mockup-title {
+      font-size: 0.85rem; color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .mockup-board {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 12px;
+    }
+    .mockup-col {
+      background: rgba(25,23,36,0.5);
+      border-radius: 10px; padding: 12px;
+    }
+    .mockup-col-header {
+      font-size: 0.7rem; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      padding-bottom: 8px; margin-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      display: flex; justify-content: space-between;
+    }
+    .mockup-col-header span { color: var(--text-dim); font-size: 0.65rem; }
+    .mockup-card {
+      background: rgba(31,29,46,0.8);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
+      transition: border-color 0.3s, transform 0.3s;
+      cursor: default;
+    }
+    .mockup-card:last-child { margin-bottom: 0; }
+    .mockup-card:hover {
+      border-color: rgba(246,193,119,0.2);
+      transform: translateX(4px);
+    }
+    .mockup-card-title {
+      font-size: 0.8rem; font-weight: 600; color: var(--text);
+      margin-bottom: 4px;
+    }
+    .mockup-card-company {
+      font-size: 0.7rem; color: var(--text-dim);
+    }
+    .mockup-card-tag {
+      display: inline-block;
+      font-size: 0.6rem; padding: 2px 8px; border-radius: 4px;
+      margin-top: 6px; font-weight: 500;
+    }
+    .tag-amber { background: rgba(246,193,119,0.12); color: var(--amber); }
+    .tag-purple { background: rgba(124,106,247,0.12); color: var(--purple); }
+    .tag-green { background: rgba(40,200,64,0.12); color: #28c840; }
+
+    @media (max-width: 1024px) {
+      .hero .container { grid-template-columns: 1fr; gap: 48px; }
+      .hero h1 { font-size: 2.6rem; }
+      .hero-mockup { transform: none; max-width: 560px; margin: 0 auto; }
+      .hero-mockup:hover { transform: none; }
+    }
+    @media (max-width: 480px) {
+      .hero h1 { font-size: 2rem; }
+      .hero p { font-size: 1rem; }
+      .hero-buttons { flex-direction: column; }
+      .btn-primary, .btn-secondary { width: 100%; justify-content: center; }
+    }
+
+    /* ─── Section Shared ─── */
+    section { position: relative; z-index: 1; padding: 100px 0; }
+    .section-label {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 0.8rem; font-weight: 600; color: var(--purple);
+      text-transform: uppercase; letter-spacing: 0.1em;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 2.4rem; font-weight: 700; line-height: 1.2;
+      margin-bottom: 16px; letter-spacing: -0.01em;
+    }
+    .section-sub {
+      color: var(--text-muted); font-size: 1.05rem; max-width: 640px;
+      line-height: 1.7;
+    }
+    .section-title .highlight { color: var(--amber); }
+    .centered { text-align: center; }
+    .centered .section-sub { margin: 0 auto; }
+
+    /* ─── Reveal Animations ─── */
+    .reveal {
+      opacity: 0; transform: translateY(40px);
+      transition: opacity 0.8s cubic-bezier(0.22,1,0.36,1),
+                  transform 0.8s cubic-bezier(0.22,1,0.36,1);
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+    .reveal-delay-1 { transition-delay: 0.1s; }
+    .reveal-delay-2 { transition-delay: 0.2s; }
+    .reveal-delay-3 { transition-delay: 0.3s; }
+    .reveal-delay-4 { transition-delay: 0.4s; }
+
+    /* ─── Features ─── */
+    .features-grid {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 24px;
+      margin-top: 48px;
+    }
+    .feature-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px; padding: 32px 28px;
+      transition: transform 0.4s ease, border-color 0.4s, box-shadow 0.4s;
+    }
+    .feature-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(246,193,119,0.12);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+    }
+    .feature-icon {
+      font-size: 2rem; margin-bottom: 16px;
+      display: inline-block;
+    }
+    .feature-card h3 {
+      font-size: 1.15rem; font-weight: 600; margin-bottom: 10px;
+    }
+    .feature-card p {
+      color: var(--text-muted); font-size: 0.92rem; line-height: 1.7;
+    }
+
+    @media (max-width: 900px) {
+      .features-grid { grid-template-columns: repeat(2,1fr); }
+    }
+    @media (max-width: 560px) {
+      .features-grid { grid-template-columns: 1fr; }
+      .section-title { font-size: 1.8rem; }
+    }
+
+    /* ─── How It Works ─── */
+    .how-bg { background: var(--surface); }
+    .steps {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 32px;
+      margin-top: 48px; position: relative;
+    }
+    .steps::before {
+      content: ''; position: absolute; top: 40px; left: 15%; right: 15%;
+      height: 2px;
+      background: linear-gradient(90deg, var(--amber), var(--purple), var(--amber));
+      opacity: 0.15;
+    }
+    .step {
+      text-align: center; position: relative;
+    }
+    .step-number {
+      width: 80px; height: 80px; margin: 0 auto 20px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem; font-weight: 700;
+      background: rgba(31,29,46,0.8);
+      border: 2px solid rgba(246,193,119,0.12);
+      border-radius: 50%; color: var(--amber);
+      position: relative; z-index: 2;
+      transition: border-color 0.4s, box-shadow 0.4s;
+    }
+    .step:hover .step-number {
+      border-color: var(--amber);
+      box-shadow: 0 0 30px rgba(246,193,119,0.1);
+    }
+    .step h3 { font-size: 1.2rem; font-weight: 600; margin-bottom: 8px; }
+    .step p { color: var(--text-muted); font-size: 0.92rem; line-height: 1.7; max-width: 320px; margin: 0 auto; }
+    @media (max-width: 700px) {
+      .steps { grid-template-columns: 1fr; max-width: 400px; margin: 48px auto 0; }
+      .steps::before { display: none; }
+    }
+
+    /* ─── Kanban Preview ─── */
+    .kanban-preview {
+      background: var(--surface);
+      border-radius: 20px; padding: 28px; margin-top: 48px;
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      position: relative; overflow: hidden;
+    }
+    .kanban-preview-header {
+      display: flex; align-items: center; gap: 12px;
+      padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.04);
+      margin-bottom: 20px;
+    }
+    .kanban-preview-tabs {
+      display: flex; gap: 4px; margin-left: auto;
+      background: rgba(25,23,36,0.5); border-radius: 8px; padding: 3px;
+    }
+    .kanban-tab {
+      padding: 4px 14px; font-size: 0.72rem; font-weight: 500;
+      border-radius: 6px; cursor: default;
+      color: var(--text-dim);
+    }
+    .kanban-tab.active { background: rgba(246,193,119,0.12); color: var(--amber); }
+    .kanban-preview-board {
+      display: grid;
+      grid-template-columns: repeat(5,1fr); gap: 12px;
+      overflow-x: auto;
+    }
+    .kanban-preview-col {
+      min-width: 160px;
+      background: rgba(25,23,36,0.4);
+      border-radius: 10px; padding: 12px;
+    }
+    .kanban-preview-col-header {
+      font-size: 0.65rem; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding-bottom: 8px; margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      display: flex; justify-content: space-between;
+    }
+    .kanban-preview-col-header span { color: var(--text-dim); font-size: 0.6rem; }
+    .kanban-preview-card {
+      background: rgba(31,29,46,0.7);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
+      transition: border-color 0.3s;
+    }
+    .kanban-preview-card:last-child { margin-bottom: 0; }
+    .kanban-preview-card:hover { border-color: rgba(246,193,119,0.15); }
+    .kanban-preview-card .k-title {
+      font-size: 0.78rem; font-weight: 600; color: var(--text);
+      margin-bottom: 3px;
+    }
+    .kanban-preview-card .k-company {
+      font-size: 0.68rem; color: var(--text-dim);
+    }
+    .kanban-preview-card .k-meta {
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 6px; font-size: 0.6rem; color: var(--text-dim);
+    }
+    .kanban-preview-card .k-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+    }
+    .k-dot.amber { background: var(--amber); }
+    .k-dot.purple { background: var(--purple); }
+    .k-dot.green { background: #28c840; }
+
+    /* Annotation callouts */
+    .annotation {
+      position: absolute; display: flex; align-items: center; gap: 8px;
+      font-size: 0.78rem; color: var(--text-muted);
+      background: rgba(31,29,46,0.85);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      padding: 8px 14px; border-radius: 8px;
+      border: 1px solid rgba(246,193,119,0.1);
+      pointer-events: none;
+    }
+    .annotation::before {
+      content: ''; position: absolute;
+      width: 12px; height: 12px;
+      border: 1px solid rgba(246,193,119,0.15);
+      border-radius: 50%;
+    }
+    .annotation-1 { top: -12px; right: 60px; }
+    .annotation-1::before { top: -20px; left: 50%; border-left: none; border-bottom: none; }
+    .annotation-2 { bottom: 30px; left: -20px; }
+    .annotation-2::before { bottom: -20px; left: 30px; border-right: none; border-top: none; }
+
+    @media (max-width: 900px) {
+      .kanban-preview-board {
+        grid-template-columns: repeat(5,260px);
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: var(--text-dim) transparent;
+      }
+      .kanban-preview-board::-webkit-scrollbar { height: 6px; }
+      .kanban-preview-board::-webkit-scrollbar-track { background: transparent; }
+      .kanban-preview-board::-webkit-scrollbar-thumb { background: var(--text-dim); border-radius: 3px; }
+      .annotation { display: none; }
+    }
+
+    /* ─── Stats Bar ─── */
+    .stats-bar {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(4,1fr); gap: 32px;
+      padding: 0;
+    }
+    .stat-item {
+      text-align: center; padding: 40px 16px;
+      border-right: 1px solid var(--border);
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-number {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.6rem; font-weight: 700;
+      background: linear-gradient(135deg, var(--amber), var(--purple));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+    .stat-label {
+      font-size: 0.85rem; color: var(--text-muted); font-weight: 500;
+    }
+    @media (max-width: 700px) {
+      .stats-grid { grid-template-columns: repeat(2,1fr); }
+      .stat-item:nth-child(2) { border-right: none; }
+      .stat-item:nth-child(1), .stat-item:nth-child(2) { border-bottom: 1px solid var(--border); }
+      .stat-number { font-size: 2rem; }
+    }
+    @media (max-width: 400px) {
+      .stats-grid { grid-template-columns: 1fr; }
+      .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
+      .stat-item:last-child { border-bottom: none; }
+    }
+
+    /* ─── CTA ─── */
+    .cta-section {
+      position: relative; z-index: 1;
+    }
+    .cta-card {
+      background: linear-gradient(135deg, rgba(246,193,119,0.06), rgba(124,106,247,0.06));
+      border: 1px solid rgba(246,193,119,0.1);
+      border-radius: 24px; padding: 72px 48px;
+      text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .cta-card::before {
+      content: ''; position: absolute; top: -50%; left: -50%;
+      width: 200%; height: 200%;
+      background: radial-gradient(circle at 30% 50%, rgba(246,193,119,0.04), transparent 50%),
+                  radial-gradient(circle at 70% 50%, rgba(124,106,247,0.04), transparent 50%);
+      pointer-events: none;
+    }
+    .cta-card h2 {
+      font-size: 2.4rem; font-weight: 700; margin-bottom: 12px;
+      position: relative; z-index: 1;
+    }
+    .cta-card p {
+      color: var(--text-muted); font-size: 1.05rem;
+      margin-bottom: 32px; position: relative; z-index: 1;
+    }
+    .cta-card .btn-primary {
+      font-size: 1.1rem; padding: 16px 44px;
+      position: relative; z-index: 1;
+    }
+    @media (max-width: 600px) {
+      .cta-card { padding: 48px 24px; }
+      .cta-card h2 { font-size: 1.6rem; }
+    }
+
+    /* ─── Footer ─── */
+    footer {
+      position: relative; z-index: 1;
+      padding: 40px 0; border-top: 1px solid var(--border);
+    }
+    footer .container {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    footer .logo { font-size: 1.1rem; }
+    footer p { color: var(--text-dim); font-size: 0.85rem; }
+
+    /* ─── Divider ─── */
+    .divider {
+      width: 60px; height: 3px;
+      background: linear-gradient(90deg, var(--amber), var(--purple));
+      border-radius: 2px; margin: 0 auto 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ─── Floating Orbs ─── -->
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+  <div class="orb orb-3" aria-hidden="true"></div>
+
+  <!-- ─── Navigation ─── -->
+  <nav id="navbar">
+    <div class="container">
+      <a href="#" class="logo" aria-label="Jobbtrackr hem">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="7" width="22" height="16" rx="3" stroke="#f6c177" stroke-width="2" fill="none"/>
+          <path d="M10 7V5a2 2 0 012-2h4a2 2 0 012 2v2" stroke="#7c6af7" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 13v4" stroke="#f6c177" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="14" cy="19" r="1" fill="#f6c177"/>
+        </svg>
+        Jobb<span class="logo-trackr">trackr</span>
+      </a>
+      <button class="hamburger" id="hamburger" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#features">Funktioner</a></li>
+        <li><a href="#how">Hur det fungerar</a></li>
+        <li><a href="#preview">Kanban</a></li>
+        <li><a href="/app" class="nav-cta">Kom igång</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ─── Hero ─── -->
+  <section class="hero" id="hero">
+    <div class="container">
+      <div class="hero-content">
+        <div class="hero-badge reveal">✨ Nytt sätt att söka jobb</div>
+        <h1 class="reveal reveal-delay-1">
+          Din jobbsökning.<br />
+          <span class="highlight">Organiserad. Äntligen.</span>
+        </h1>
+        <p class="reveal reveal-delay-2">
+          Jobbtrackr samlar alla dina ansökningar på ett ställe — med automatiska påminnelser,
+          kontakthistorik och Kanban-bräde som ger dig full koll.
+        </p>
+        <div class="hero-buttons reveal reveal-delay-3">
+          <a href="/app" class="btn-primary">Kom igång gratis →</a>
+          <a href="#how" class="btn-secondary">Se hur det fungerar</a>
+        </div>
+      </div>
+
+      <!-- Hero Kanban Mockup -->
+      <div class="hero-mockup reveal reveal-delay-2">
+        <div class="mockup-header">
+          <div class="mockup-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="mockup-title">jobbtrackr — Kanban-bräde</span>
+        </div>
+        <div class="mockup-board">
+          <!-- Col 1: Intresse -->
+          <div class="mockup-col">
+            <div class="mockup-col-header">
+              Intresse <span>2</span>
+            </div>
+            <div class="mockup-card">
+              <div class="mockup-card-title">Frontend Developer</div>
+              <div class="mockup-card-company">Spotify — Stockholm</div>
+              <span class="mockup-card-tag tag-purple">Sparad</span>
+            </div>
+            <div class="mockup-card">
+              <div class="mockup-card-title">UX Designer</div>
+              <div class="mockup-card-company">Klarna — Stockholm</div>
+            </div>
+          </div>
+          <!-- Col 2: Ansökt -->
+          <div class="mockup-col">
+            <div class="mockup-col-header">
+              Ansökt <span>3</span>
+            </div>
+            <div class="mockup-card">
+              <div class="mockup-card-title">Backend Engineer</div>
+              <div class="mockup-card-company">Spotify — Stockholm</div>
+              <span class="mockup-card-tag tag-amber">Väntar</span>
+            </div>
+            <div class="mockup-card">
+              <div class="mockup-card-title">Produktchef</div>
+              <div class="mockup-card-company">IKEA — Älmhult</div>
+            </div>
+            <div class="mockup-card">
+              <div class="mockup-card-title">Data Scientist</div>
+              <div class="mockup-card-company">Klarna — Stockholm</div>
+            </div>
+          </div>
+          <!-- Col 3: Intervju -->
+          <div class="mockup-col">
+            <div class="mockup-col-header">
+              Intervju <span>1</span>
+            </div>
+            <div class="mockup-card">
+              <div class="mockup-card-title">Fullstack Developer</div>
+              <div class="mockup-card-company">Mojang — Stockholm</div>
+              <span class="mockup-card-tag tag-green">Imorgon! 🔔</span>
+            </div>
+            <div class="mockup-card" style="opacity:0.5">
+              <div class="mockup-card-title">Marknadsförare</div>
+              <div class="mockup-card-company">King — Stockholm</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Features ─── -->
+  <section id="features">
+    <div class="container centered">
+      <div class="reveal">
+        <span class="section-label">✦ Funktioner</span>
+        <div class="divider"></div>
+        <h2 class="section-title">Allt du behöver för att <span class="highlight">hålla koll</span></h2>
+        <p class="section-sub">
+          Fem kraftfulla verktyg i en sömlös upplevelse — designad för svenska jobbsökare.
+        </p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card reveal reveal-delay-1">
+          <div class="feature-icon">📋</div>
+          <h3>Kanban-bräde</h3>
+          <p>Drag och släpp dina ansökningar genom 8 statuskolumner. Se exakt var du står med varje jobb.</p>
+        </div>
+        <div class="feature-card reveal reveal-delay-2">
+          <div class="feature-icon">🔔</div>
+          <h3>Smarta påminnelser</h3>
+          <p>Få push-notiser dagen innan intervjun, samma dag, och uppföljningspåminnelser för jobb du inte hört av dig om.</p>
+        </div>
+        <div class="feature-card reveal reveal-delay-3">
+          <div class="feature-icon">🔗</div>
+          <h3>Hämta från länk</h3>
+          <p>Klistra in en jobbannons-URL och få titel, företag och stad ifyllt automatiskt. Fungerar med Arbetsförmedlingen, Manpower, Randstad och fler.</p>
+        </div>
+        <div class="feature-card reveal reveal-delay-1">
+          <div class="feature-icon">📊</div>
+          <h3>Statistik & insikter</h3>
+          <p>Se hur många jobb du sökt per månad, din svarsfrekvens och var i processen dina ansökningar befinner sig.</p>
+        </div>
+        <div class="feature-card reveal reveal-delay-2">
+          <div class="feature-icon">📞</div>
+          <h3>Kontakthistorik</h3>
+          <p>Logga varje kontakt med rekryteraren — ringde, mejlade, träffade. Allt kopplat till rätt jobb.</p>
+        </div>
+        <div class="feature-card reveal reveal-delay-3">
+          <div class="feature-icon">🎯</div>
+          <h3>100% gratis</h3>
+          <p>Inget kreditkort. Inga dolda avgifter. Jobbtrackr är och förblir gratis för alla jobbsökare.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── How It Works ─── -->
+  <section id="how" class="how-bg">
+    <div class="container centered">
+      <div class="reveal">
+        <span class="section-label">✦ Så här fungerar det</span>
+        <div class="divider"></div>
+        <h2 class="section-title">Kom igång på <span class="highlight">tre enkla steg</span></h2>
+        <p class="section-sub">
+          Från första ansökan till uppföljning — Jobbtrackr guidar dig genom hela processen.
+        </p>
+      </div>
+      <div class="steps">
+        <div class="step reveal reveal-delay-1">
+          <div class="step-number">1</div>
+          <h3>Lägg till ett jobb</h3>
+          <p>Klistra in en länk eller fyll i manuellt — Jobbtrackr hämtar automatiskt titel, företag och stad.</p>
+        </div>
+        <div class="step reveal reveal-delay-2">
+          <div class="step-number">2</div>
+          <h3>Följ processen</h3>
+          <p>Flytta kortet genom kolumnerna och logga varje kontakt med rekryteraren längs vägen.</p>
+        </div>
+        <div class="step reveal reveal-delay-3">
+          <div class="step-number">3</div>
+          <h3>Få påminnelser</h3>
+          <p>Vi håller koll på intervjuer och uppföljningar åt dig — så att du aldrig missar ett tillfälle.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Kanban Preview ─── -->
+  <section id="preview">
+    <div class="container">
+      <div class="centered reveal">
+        <span class="section-label">✦ Kanban-bräde</span>
+        <div class="divider"></div>
+        <h2 class="section-title">Din jobbsökning i <span class="highlight">full överblick</span></h2>
+        <p class="section-sub">
+          Åtta statuskolumner från sparad annons till anställd — alla dina jobb på en och samma yta.
+        </p>
+      </div>
+
+      <div class="kanban-preview reveal reveal-delay-1">
+        <div class="kanban-preview-header">
+          <div class="mockup-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span style="font-size:0.8rem;color:var(--text-dim);font-family:'JetBrains Mono',monospace;">jobbtrackr — Översikt</span>
+          <div class="kanban-preview-tabs">
+            <span class="kanban-tab active">Board</span>
+            <span class="kanban-tab">Lista</span>
+            <span class="kanban-tab">Statistik</span>
+          </div>
+        </div>
+
+        <div class="kanban-preview-board">
+          <!-- Col 1: Sparad -->
+          <div class="kanban-preview-col">
+            <div class="kanban-preview-col-header">
+              Sparad <span>3</span>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">Senior Frontend Developer</div>
+              <div class="k-company">Klarna — Stockholm</div>
+              <div class="k-meta"><span class="k-dot amber"></span> Sparad idag</div>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">DevOps Engineer</div>
+              <div class="k-company">King — Stockholm</div>
+              <div class="k-meta"><span class="k-dot amber"></span> Sparad igår</div>
+            </div>
+          </div>
+          <!-- Col 2: Intresse -->
+          <div class="kanban-preview-col">
+            <div class="kanban-preview-col-header">
+              Intresse <span>2</span>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">UX Designer</div>
+              <div class="k-company">IKEA — Älmhult</div>
+              <div class="k-meta"><span class="k-dot purple"></span> Visar intresse</div>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">Produktchef</div>
+              <div class="k-company">Klarna — Stockholm</div>
+            </div>
+          </div>
+          <!-- Col 3: Ansökt -->
+          <div class="kanban-preview-col">
+            <div class="kanban-preview-col-header">
+              Ansökt <span>4</span>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">Frontend Developer</div>
+              <div class="k-company">Spotify — Stockholm</div>
+              <div class="k-meta"><span class="k-dot amber"></span> Ansökt 3 dagar sen</div>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">Backend Engineer</div>
+              <div class="k-company">Mojang — Stockholm</div>
+              <div class="k-meta"><span class="k-dot amber"></span> Ansökt 1 vecka sen</div>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">Data Scientist</div>
+              <div class="k-company">Klarna — Stockholm</div>
+            </div>
+          </div>
+          <!-- Col 4: Intervju -->
+          <div class="kanban-preview-col">
+            <div class="kanban-preview-col-header">
+              Intervju <span>2</span>
+            </div>
+            <div class="kanban-preview-card" style="border-color:rgba(40,200,64,0.15);">
+              <div class="k-title">Fullstack Developer</div>
+              <div class="k-company">Spotify — Stockholm</div>
+              <div class="k-meta"><span class="k-dot green"></span> Imorgon 14:00 🔔</div>
+            </div>
+            <div class="kanban-preview-card">
+              <div class="k-title">Frontend Developer</div>
+              <div class="k-company">King — Stockholm</div>
+              <div class="k-meta"><span class="k-dot purple"></span> Nästa vecka</div>
+            </div>
+          </div>
+          <!-- Col 5: Erbjudande -->
+          <div class="kanban-preview-col">
+            <div class="kanban-preview-col-header">
+              Erbjudande <span>1</span>
+            </div>
+            <div class="kanban-preview-card" style="border-color:rgba(40,200,64,0.2);background:rgba(40,200,64,0.04);">
+              <div class="k-title">Junior Developer</div>
+              <div class="k-company">Klarna — Stockholm</div>
+              <div class="k-meta"><span class="k-dot green"></span> 🎉 Erbjudande mottaget!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Stats Bar ─── -->
+  <div class="stats-bar" id="stats">
+    <div class="container">
+      <div class="stats-grid">
+        <div class="stat-item reveal reveal-delay-1">
+          <div class="stat-number">8</div>
+          <div class="stat-label">Statuskolumner</div>
+        </div>
+        <div class="stat-item reveal reveal-delay-2">
+          <div class="stat-number">🔔</div>
+          <div class="stat-label">Push-notiser</div>
+        </div>
+        <div class="stat-item reveal reveal-delay-3">
+          <div class="stat-number">🔗</div>
+          <div class="stat-label">Automatisk länk-hämtning</div>
+        </div>
+        <div class="stat-item reveal reveal-delay-4">
+          <div class="stat-number">100%</div>
+          <div class="stat-label">Gratis — inget kreditkort</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── CTA ─── -->
+  <section id="cta" class="cta-section">
+    <div class="container">
+      <div class="cta-card reveal">
+        <h2>Redo att ta kontrollen <br/>över din jobbsökning?</h2>
+        <p>Jobbtrackr är helt gratis och kräver inget kreditkort.</p>
+        <a href="/app" class="btn-primary">Starta din jobbsökning →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Footer ─── -->
+  <footer>
+    <div class="container">
+      <a href="#" class="logo">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+          <rect x="3" y="7" width="22" height="16" rx="3" stroke="#f6c177" stroke-width="2" fill="none"/>
+          <path d="M10 7V5a2 2 0 012-2h4a2 2 0 012 2v2" stroke="#7c6af7" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 13v4" stroke="#f6c177" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="14" cy="19" r="1" fill="#f6c177"/>
+        </svg>
+        Jobb<span class="logo-trackr">trackr</span>
+      </a>
+      <p>© 2025 Jobbtrackr — Håll koll på din jobbsökning utan stress</p>
+    </div>
+  </footer>
+
+  <script>
+    // ─── Nav scroll effect ───
+    const navbar = document.getElementById('navbar');
+    window.addEventListener('scroll', () => {
+      navbar.classList.toggle('scrolled', window.scrollY > 40);
+    });
+
+    // ─── Hamburger menu ───
+    const hamburger = document.getElementById('hamburger');
+    const navLinks = document.getElementById('navLinks');
+    hamburger.addEventListener('click', () => {
+      hamburger.classList.toggle('active');
+      navLinks.classList.toggle('open');
+    });
+    navLinks.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => {
+        hamburger.classList.remove('active');
+        navLinks.classList.remove('open');
+      });
+    });
+
+    // ─── Scroll reveal with Intersection Observer ───
+    const revealEls = document.querySelectorAll('.reveal');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, {
+      threshold: 0.10,
+      rootMargin: '0px 0px -40px 0px'
+    });
+    revealEls.forEach(el => observer.observe(el));
+
+    // ─── Smooth scroll for anchor links ───
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function(e) {
+        const href = this.getAttribute('href');
+        if (href === '#') return;
+        e.preventDefault();
+        const target = document.querySelector(href);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+  </script>
+</body>
+</html>
