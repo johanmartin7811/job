@@ -3,19 +3,31 @@ const API_BASE = '/api';
 let authToken = localStorage.getItem('jobbtrackr_token') || null;
 let currentUser = null;
 
+let isApiAvailable = true;
+
 async function apiRequest(method, path, body = null) {
+  if (!isApiAvailable) throw new Error('API unavailable');
   const headers = { 'Content-Type': 'application/json' };
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : null,
-  });
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : null,
+    });
 
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Ett fel uppstod');
-  return data;
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { throw new Error('API svarade inte'); }
+    if (!res.ok) throw new Error(data.error || 'Ett fel uppstod');
+    return data;
+  } catch (err) {
+    if (err.message === 'Failed to fetch' || err.message === 'API svarade inte') {
+      isApiAvailable = false;
+    }
+    throw err;
+  }
 }
 
 function setToken(token) {
@@ -34,23 +46,43 @@ function getCurrentUserEmail() {
 
 async function registerUser(email, password) {
   if (password.length < 4) return { success: false, error: 'Lösenordet måste vara minst 4 tecken.' };
+  // Check localStorage users for duplicates
+  const localUsers = JSON.parse(localStorage.getItem('jobbtrackr_users') || '[]');
+  if (localUsers.find(u => u.email === email)) return { success: false, error: 'E-postadressen finns redan.' };
+
   try {
     const data = await apiRequest('POST', '/register', { email, password });
     setToken(data.token);
     currentUser = data.user;
     return { success: true };
   } catch (err) {
+    // Fallback: localStorage auth
+    if (!isApiAvailable) {
+      localUsers.push({ email, password: email + ':local' });
+      localStorage.setItem('jobbtrackr_users', JSON.stringify(localUsers));
+      setToken('local_' + email);
+      currentUser = { email, id: 'local_' + Date.now() };
+      return { success: true };
+    }
     return { success: false, error: err.message };
   }
 }
 
 async function loginUser(email, password) {
+  // Check localStorage users first as fallback
+  const localUsers = JSON.parse(localStorage.getItem('jobbtrackr_users') || '[]');
   try {
     const data = await apiRequest('POST', '/login', { email, password });
     setToken(data.token);
     currentUser = data.user;
     return { success: true };
   } catch (err) {
+    // Fallback: localStorage auth
+    if (!isApiAvailable && localUsers.find(u => u.email === email)) {
+      setToken('local_' + email);
+      currentUser = { email, id: 'local_' + Date.now() };
+      return { success: true };
+    }
     return { success: false, error: err.message };
   }
 }
@@ -166,12 +198,12 @@ function loadJobs() {
 }
 
 function saveJobs() {
-  // Save to API and also backup to localStorage
-  saveJobsToAPI();
-  // Also backup to localStorage
+  // Always save to localStorage as primary storage
   try {
     localStorage.setItem('jobbtrackr_data_backup', JSON.stringify(jobs));
   } catch {}
+  // Also try API if available
+  if (isApiAvailable) saveJobsToAPI();
 }
 
 function saveJobsDebounced() {
@@ -619,11 +651,13 @@ async function enterApp() {
   const main = document.querySelector('.app-main');
   const authContainer = document.getElementById('authContainer');
 
-  // Verify session and load jobs from API
-  const sessionValid = await verifySession();
-  if (!sessionValid) {
-    renderAuthView();
-    return;
+  // Verify session (skip if local token)
+  if (!authToken.startsWith('local_')) {
+    const sessionValid = await verifySession();
+    if (!sessionValid) {
+      renderAuthView();
+      return;
+    }
   }
 
   sidebar.style.display = 'flex';
@@ -631,12 +665,21 @@ async function enterApp() {
   if (authContainer) authContainer.style.display = 'none';
 
   // Update user info in sidebar
-  const email = getCurrentUserEmail();
+  const email = getCurrentUserEmail() || (authToken.startsWith('local_') ? authToken.replace('local_', '') : 'Användare');
+  if (!currentUser) currentUser = { email };
   document.getElementById('userName').textContent = email ? email.split('@')[0] : 'Användare';
   document.getElementById('userAvatar').textContent = '👤';
 
-  // Load jobs from API
-  await loadJobsFromAPI();
+  // Load jobs from API or localStorage
+  if (!isApiAvailable) {
+    jobs = loadJobs();
+  } else {
+    try {
+      await loadJobsFromAPI();
+    } catch {
+      jobs = loadJobs();
+    }
+  }
 
   // Generate notifications and request permission
   generateNotifications();
